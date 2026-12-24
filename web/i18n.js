@@ -172,6 +172,7 @@ PDF 编辑器 | PDF editor | Editor PDF
 全选 | Select all | Pilih semua
 取消全选 | Select none | Nyahpilih semua
 查找 | Find | Cari
+源代码 | Source code | Kod sumber
 设置 | Settings | Tetapan
 继续上次的修改 | Continue where you left off | Sambung kerja yang lalu
 自动暂存还没保存的修改 | Keep unsaved changes automatically | Simpan sementara perubahan secara automatik

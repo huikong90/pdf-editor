@@ -1,4 +1,4 @@
 version: 2
 updates:
   - { package-ecosystem: github-actions, directory: /, schedule: { interval: monthly } }
-  - { package-ecosystem: npm, directory: /, schedule: { interval: monthly } }
+  # The engines in web/ are copied in by hand and checked against their fingerprints, so npm is not updated by itself.

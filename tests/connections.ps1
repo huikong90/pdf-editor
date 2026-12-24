@@ -1,8 +1,9 @@
 # Starts the exe, waits until its page is open, then watches every TCP connection of the exe and of the
 # browser window it opened. Any connection to another computer fails the build.
-param([Parameter(Mandatory)][string]$Exe, [int]$Seconds = 40)
+param([Parameter(Mandatory)][string]$Exe, [string]$Pdf, [string]$Picture, [int]$Seconds = 40)
 $ErrorActionPreference = 'Stop'
-$app = Start-Process -FilePath (Resolve-Path $Exe) -PassThru
+$with = @{}; if ($Pdf) { $with.ArgumentList = "`"$(Resolve-Path $Pdf)`"" }   # as "Open with" does
+$app = Start-Process -FilePath (Resolve-Path $Exe) -PassThru @with
 $local = @('127.0.0.1', '::1', '0.0.0.0', '::'); $outside = @{}; $opened = $false
 $end = (Get-Date).AddSeconds($Seconds)
 while ((Get-Date) -lt $end) {
@@ -12,6 +13,11 @@ while ((Get-Date) -lt $end) {
     if ($local -notcontains $c.RemoteAddress) { $outside["$($c.RemoteAddress):$($c.RemotePort) $((Get-Process -Id $c.OwningProcess -ErrorAction SilentlyContinue).Name)"] = 1 }
   }
   Start-Sleep -Milliseconds 250
+}
+if ($Picture) {
+  Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+  $b = [System.Windows.Forms.SystemInformation]::VirtualScreen; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+  [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $i.Save((Join-Path (Get-Location) $Picture))
 }
 if ($app.HasExited) { Write-Error "The program ended early with code $($app.ExitCode)" }
 Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*PDF-Editor*window*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
