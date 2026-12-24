@@ -39,7 +39,7 @@ jobs:
         env:
           CGO_ENABLED: 0
         run: |
-          go run github.com/tc-hib/go-winres@v0.3.3 make --in winres/winres.json --arch amd64
+          go run github.com/tc-hib/go-winres@v0.3.3 make --in winres/winres.json --arch amd64 --product-version 1.0.0.0 --file-version 1.0.0.0
           go build -trimpath -ldflags "-s -w -H windowsgui -buildid=" -o PDF-Editor.exe .
           sha256sum PDF-Editor.exe | tee PDF-Editor.exe.sha256.txt
       - name: Run it and list every connection
@@ -57,7 +57,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    name: Release with proof of origin
+    name: Draft release with proof of origin # a person looks at it, then publishes
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
@@ -68,10 +68,12 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with: { name: PDF-Editor }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with: { name: Windows-screenshot }
       - run: sha256sum -c PDF-Editor.exe.sha256.txt
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with: { subject-path: PDF-Editor.exe }
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" PDF-Editor.exe PDF-Editor.exe.sha256.txt --repo "$GITHUB_REPOSITORY" --title "PDF Editor $TAG" --generate-notes
+        run: gh release create "$TAG" PDF-Editor.exe PDF-Editor.exe.sha256.txt window.png --draft --verify-tag --repo "$GITHUB_REPOSITORY" --title "PDF Editor $TAG" --generate-notes
