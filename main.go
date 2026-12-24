@@ -3,7 +3,7 @@
 //
 // This file is the whole Windows program around the editor. It does four things only:
 //  1. serves the files in web/ (built into the exe) to this computer, on 127.0.0.1;
-//  2. opens a Microsoft Edge (or Chrome) window on that address, with every other address switched off;
+//  2. opens a Microsoft Edge (or Chrome) window on that address, with every other address cut off;
 //  3. if it was started with a PDF ("Open with"), hands over that one file;
 //  4. quits a few seconds after the last window closes.
 //
@@ -148,7 +148,8 @@ func randomKey() string {
 }
 
 // openWindow starts the browser as a plain window with its own empty profile, so it shares nothing with
-// normal browsing. host-resolver-rules makes every address except this program impossible to reach.
+// normal browsing. Everything that is not on this computer is sent to a proxy that does not exist
+// (127.0.0.1, port 9), so neither the page nor the browser itself can reach the internet.
 func openWindow(target, address string) error {
 	base, err := os.UserCacheDir()
 	if err != nil {
@@ -165,8 +166,8 @@ func openWindow(target, address string) error {
 		return exec.Command(browser, append(extraFlags,
 			"--app="+target,
 			"--user-data-dir="+profile,
-			"--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
-			"--no-proxy-server", // a proxy would look addresses up itself and get around the rule above
+			"--proxy-server=http://127.0.0.1:9",
+			"--disable-features=Translate",
 			"--window-size=1360,900",
 			"--no-first-run", "--no-default-browser-check", "--no-pings",
 			"--disable-background-networking", "--disable-background-mode", "--disable-component-update",
