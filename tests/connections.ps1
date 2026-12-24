@@ -18,6 +18,8 @@ if ($Picture) {
   Add-Type -AssemblyName System.Windows.Forms, System.Drawing
   $b = [System.Windows.Forms.SystemInformation]::VirtualScreen; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
   [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size); $i.Save((Join-Path (Get-Location) $Picture))
+  $s = New-Object System.Drawing.Bitmap $i, ([int]($b.Width * .8)), ([int]($b.Height * .8)); $m = New-Object System.IO.MemoryStream; $s.Save($m, [System.Drawing.Imaging.ImageFormat]::Jpeg)   # also in the log, as text
+  $t = [Convert]::ToBase64String($m.ToArray()); for ($n = 0; $n -lt $t.Length; $n += 4000) { Write-Host "WINDOW $($t.Substring($n, [Math]::Min(4000, $t.Length - $n)))" }
 }
 if ($app.HasExited) { Write-Error "The program ended early with code $($app.ExitCode)" }
 Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*PDF-Editor*window*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }

@@ -2,8 +2,8 @@ name: Check and build
 on:
   push:
     branches: [main]
-    tags: ['v*']
   pull_request:
+  workflow_dispatch: # the "Run workflow" button: checks everything again, then publishes the exe
 permissions:
   contents: read
 
@@ -57,8 +57,8 @@ jobs:
           if-no-files-found: error
 
   release:
-    name: Draft release with proof of origin # a person looks at it, then publishes
-    if: startsWith(github.ref, 'refs/tags/v')
+    name: Publish with proof of origin
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -75,5 +75,8 @@ jobs:
         with: { subject-path: PDF-Editor.exe }
       - env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" PDF-Editor.exe PDF-Editor.exe.sha256.txt window.png --draft --verify-tag --repo "$GITHUB_REPOSITORY" --title "PDF Editor $TAG" --generate-notes
+          COMMIT: ${{ github.sha }}
+        run: |
+          VERSION=$(gh api "repos/$GITHUB_REPOSITORY/contents/package.json?ref=$COMMIT" -H 'Accept: application/vnd.github.raw' --jq .version)
+          printf 'Windows 10 / 11。下载 `PDF-Editor.exe`，不用安装。\n\n```\n%s\n```\n\n怎样检查它是安全的，请看 [README](https://github.com/%s#readme)。\n' "$(cat PDF-Editor.exe.sha256.txt)" "$GITHUB_REPOSITORY" > notes.md
+          gh release create "v$VERSION" PDF-Editor.exe PDF-Editor.exe.sha256.txt window.png --target "$COMMIT" --repo "$GITHUB_REPOSITORY" --title "PDF 编辑器 $VERSION" --notes-file notes.md
