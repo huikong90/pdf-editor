@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<title>PDF 编辑器</title>
+<meta name="claude:search" content="A PDF editor in Chinese that runs entirely in the browser. It opens on a vermilion start screen with a sheet of paper to drop a file on and a list of tasks. People change existing text on the page, add text, highlights, drawings and signatures, black out and truly remove sensitive content, fill forms, read scans with OCR, reorder, merge and split pages, add watermarks and page numbers, compress, set a password and save. Also known as a PDF redactor, signer or merger.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23cf3620'/%3E%3Cpath fill='%23fff' d='M9 6h10l5 5v15H9z'/%3E%3Cpath d='M12 15h9v3h-9z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<section id="home">
+  <div id="topline"><div id="langs" role="group" aria-label="语言"></div><button id="setBtn2" class="ic" aria-label="设置" title="设置"></button></div>
+  <div class="intro">
+    <h1>PDF 编辑器</h1>
+    <p>想做什么？选好文件就可以开始。</p>
+    <div id="drafts" hidden><h2>继续上次的修改</h2><ul id="draftList"></ul></div>
+    <div class="tasks" id="tasks"></div>
+  </div>
+  <div class="sheetwrap">
+    <label class="sheet" for="file" id="drop">
+      <svg viewBox="0 0 400 520" aria-hidden="true">
+        <g fill="#e6e2de"><rect x="44" y="52" width="150" height="16" rx="3" fill="#2a2624"/><rect x="44" y="92" width="312" height="8" rx="4"/><rect x="44" y="112" width="270" height="8" rx="4"/>
+        <rect x="44" y="364" width="312" height="8" rx="4"/><rect x="44" y="384" width="236" height="8" rx="4"/></g>
+        <rect x="44" y="134" width="86" height="17" fill="#171413"/><rect x="138" y="138" width="120" height="8" rx="4" fill="#e6e2de"/><rect x="266" y="134" width="90" height="17" fill="#171413"/>
+        <rect x="40" y="403" width="196" height="19" fill="#ffe14d"/><rect x="44" y="408" width="186" height="8" rx="4" fill="#cbb23a"/>
+        <path d="M52 478c10-34 20-46 24-34s-14 40-4 36 14-26 22-22 2 20 10 16 10-20 18-16 2 18 12 14 26-14 58-12" fill="none" stroke="#1d3fae" stroke-width="4" stroke-linecap="round"/><path d="M44 492h180" stroke="#bdb7b2" stroke-width="2"/>
+        <g transform="rotate(-9 310 456)" fill="none" stroke="#cf3620" stroke-width="4"><circle cx="310" cy="456" r="40"/><circle cx="310" cy="456" r="32" stroke-width="1.5"/><path d="M294 456l11 12 22-25" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g>
+      </svg>
+      <span class="cta"><b>选择 PDF 或照片</b><small id="dropHint">也可以把文件拖到这里</small></span>
+    </label>
+  </div>
+  <p class="foot"><span>文件只在这台设备上处理，不会上传。</span><button id="trySample">用示例文件试试</button><span id="loadText" role="status"></span></p>
+  <progress id="loadBar" max="1" value="0" aria-label="载入进度"></progress>
+</section>
+<input id="file" type="file" multiple accept="application/pdf,.pdf,image/png,image/jpeg,image/webp" class="sr" tabindex="-1">
+
+<div id="app" hidden>
+  <header>
+    <div class="left"><button id="goHome" class="ic" aria-label="回到首页" title="回到首页"></button><p id="name"></p></div>
+    <nav id="tools" role="toolbar" aria-label="工具"></nav>
+    <div class="right"><button id="setBtn" class="ic" aria-label="设置" title="设置"></button><button id="undo" class="ic" aria-label="撤销" title="撤销 (Ctrl+Z)" disabled></button><button id="redo" class="ic" aria-label="重做" title="重做 (Ctrl+Y)" disabled></button><button id="export" class="go">保存</button></div>
+  </header>
+  <main>
+    <aside id="rail" aria-label="页面缩略图"><button id="organise">整理页面</button><div id="railList"></div></aside>
+    <section id="stage" aria-label="文件" data-over="放开就会打开这个文件">
+      <div id="banner" hidden><p id="bannerText" role="status"></p><progress id="bannerBar" max="1" value="0" hidden></progress><button id="bannerGo"></button><button id="bannerAll" class="quiet"></button><button id="bannerX" class="ic" aria-label="关闭"></button></div>
+      <div id="findbar" role="search" hidden><input id="findIn" placeholder="查找" aria-label="查找" autocomplete="off"><span id="findCount" role="status"></span><button id="findPrev" class="ic" aria-label="上一个"></button><button id="findNext" class="ic" aria-label="下一个"></button><button id="findX" class="ic" aria-label="关闭"></button></div>
+      <div id="scroller"><div id="pages"></div></div>
+      <div id="ctx" role="toolbar" aria-label="选项" hidden></div>
+      <div id="pill"><button id="findBtn" class="ic" aria-label="查找" title="查找 (Ctrl+F)"></button><button id="pageBtn" title="翻到某一页"><span id="pageNo">1</span> / <span id="pageCount">1</span></button><span class="zoom"><button id="zoomOut" class="ic" aria-label="缩小"></button><button id="zoomFit" title="适合宽度">100%</button><button id="zoomIn" class="ic" aria-label="放大"></button></span></div>
+    </section>
+
+    <section id="card" aria-labelledby="cardTitle" hidden>
+      <div class="cardhead"><h2 id="cardTitle"></h2><button id="cardX" class="ic" aria-label="关闭"></button></div>
+      <div id="p-cut">
+        <p>在页面上拖出一个框，或点一下某个字。保存后，框内的内容会真正删除，不只是盖住。</p>
+        <form id="findForm"><label for="find">查找文字</label><div class="row"><input id="find" placeholder="例如姓名或账号" autocomplete="off"><button>框选</button></div></form>
+        <h3>自动查找</h3><div class="chips" id="autos"></div>
+        <p id="findMsg" class="msg" role="status"></p>
+        <h3 id="fillLabel">遮盖颜色</h3>
+        <div class="seg" role="radiogroup" aria-labelledby="fillLabel"><label><input type="radio" name="fill" id="fill-b" value="black" checked><span>黑色</span></label><label><input type="radio" name="fill" id="fill-w" value="white"><span>白色</span></label></div>
+        <div class="row between"><h3>已框选 <span id="cutCount">0</span> 处</h3><button id="cutClear" class="quiet" hidden>全部取消</button></div>
+        <ul id="cutList"></ul>
+      </div>
+      <div id="p-sign">
+        <div id="sigSaved" hidden><h3>已保存的签名</h3><div class="saved"><button id="sigUse" aria-label="放上已保存的签名"><img id="sigSavedImg" alt=""></button><button id="sigForget" class="quiet">删除</button></div></div>
+        <h3>在这里签名</h3>
+        <canvas id="pad" aria-label="签名板"></canvas>
+        <div class="row between"><div class="inks" id="inks" role="radiogroup" aria-label="墨水颜色"></div><button id="padClear" class="quiet">重写</button></div>
+        <label class="check"><input type="checkbox" id="sigKeep"><span>在这台设备记住签名</span></label>
+        <button id="padPlace" class="go wide" disabled>放到页面上</button>
+        <div class="or">或</div>
+        <label class="btn wide" for="sigFile">用签名照片</label><input id="sigFile" type="file" accept="image/png,image/jpeg,image/webp" class="sr">
+        <p class="hint">请拍白纸上的签名，白色背景会自动去掉。</p>
+      </div>
+      <div id="p-mark">
+        <label for="wmText">水印文字</label><input id="wmText" placeholder="例如：仅供申请贷款使用" autocomplete="off" maxlength="80">
+        <div class="chips" id="wmPresets"></div>
+        <div class="row between"><label class="btn" for="wmFile">改用图片</label><input id="wmFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="sr"><button id="wmClear" class="quiet">不要水印</button></div>
+        <div id="wmMore" hidden>
+          <h3 id="posLabel">位置</h3>
+          <div class="seg" role="radiogroup" aria-labelledby="posLabel"><label><input type="radio" name="pos" id="pos-t" value="tile" checked><span>铺满</span></label><label><input type="radio" name="pos" id="pos-c" value="center"><span>正中</span></label><label><input type="radio" name="pos" id="pos-b" value="bottom"><span>页脚</span></label></div>
+          <div class="sliders"><label for="wmSize">大小</label><input type="range" id="wmSize" min="10" max="120" value="30"><label for="wmAlpha">深浅</label><input type="range" id="wmAlpha" min="5" max="100" value="18"><label for="wmAngle">角度</label><input type="range" id="wmAngle" min="-90" max="90" step="5" value="-30"></div>
+          <div class="inks" id="wmInks" role="radiogroup" aria-label="水印颜色"></div>
+          <h3 id="scopeLabel">放在哪些页</h3>
+          <div class="seg" role="radiogroup" aria-labelledby="scopeLabel"><label><input type="radio" name="scope" id="scope-a" value="all" checked><span>每一页</span></label><label><input type="radio" name="scope" id="scope-1" value="one"><span>只有这一页</span></label></div>
+        </div>
+        <h3 id="numLabel" class="rule">页码</h3>
+        <div class="seg" role="radiogroup" aria-labelledby="numLabel"><label><input type="radio" name="num" id="num-0" value="" checked><span>不加</span></label><label><input type="radio" name="num" id="num-l" value="l"><span>左下</span></label><label><input type="radio" name="num" id="num-c" value="c"><span>中间</span></label><label><input type="radio" name="num" id="num-r" value="r"><span>右下</span></label></div>
+        <div class="row" id="numMore" hidden><div class="grow"><label for="numFmt">写法</label><select id="numFmt"><option value="n">1</option><option value="n/N">1 / 5</option><option value="zh">第 1 页，共 5 页</option><option value="en">Page 1 of 5</option></select></div><div><label for="numFrom">从几开始</label><input id="numFrom" type="number" value="1" min="0" max="9999"></div></div>
+      </div>
+    </section>
+
+    <input id="imgFile" type="file" accept="image/png,image/jpeg,image/webp" class="sr" tabindex="-1">
+
+    <section id="organiser" aria-label="整理页面" hidden>
+      <div class="orghead"><div><h2>整理页面</h2><p id="pickText"></p></div><button id="orgDone" class="go">完成</button></div>
+      <div class="acts" id="acts"><label class="btn" for="addFile" id="addBtn">加入文件</label><input id="addFile" type="file" multiple accept="application/pdf,.pdf,image/png,image/jpeg,image/webp" class="sr"></div>
+      <div id="grid"></div>
+    </section>
+  </main>
+</div>
+
+<dialog id="pwDlg"><form method="dialog" id="pwForm"><h2>这个 PDF 有密码</h2><p id="pwName"></p><label for="pdfPass">输入打开密码</label><input id="pdfPass" type="password" autocomplete="off"><p id="pwMsg" class="msg" role="status"></p><div class="row end"><button type="button" class="quiet" data-close>取消</button><button class="go">打开</button></div></form></dialog>
+
+<dialog id="outDlg">
+  <div id="outSet"><h2>保存文件</h2>
+    <p id="outSum"></p>
+    <label for="outName">文件名</label><input id="outName" autocomplete="off">
+    <div class="seg gapt" role="radiogroup" aria-label="文件格式"><label><input type="radio" name="fmt" id="fmt-pdf" value="pdf" checked><span>PDF</span></label><label><input type="radio" name="fmt" id="fmt-jpg" value="jpg"><span>图片</span></label><label><input type="radio" name="fmt" id="fmt-txt" value="txt"><span>纯文字</span></label><label><input type="radio" name="fmt" id="fmt-split" value="split"><span>拆成单页</span></label></div>
+    <details id="pdfOpts"><summary>压缩、密码和其他选项</summary>
+      <h3 id="shrLabel">压缩图片</h3>
+      <div class="seg" role="radiogroup" aria-labelledby="shrLabel"><label><input type="radio" name="shr" id="shr-0" value="0" checked><span>不压缩</span></label><label><input type="radio" name="shr" id="shr-1" value="1"><span>清晰</span></label><label><input type="radio" name="shr" id="shr-2" value="2"><span>最小</span></label></div>
+      <label for="newPass">打开密码（可以不填）</label><input id="newPass" type="password" autocomplete="new-password">
+      <label class="check" id="dropRow" hidden><input type="checkbox" id="dropPass"><span>去掉原来的密码</span></label>
+      <label class="check"><input type="checkbox" id="flat"><span>每一页都转成图片<small>水印更难去掉，但文字不能再选取，文件通常会变大。</small></span></label></details>
+    <p id="outMsg" class="msg" role="status"></p>
+    <div class="row end"><button class="quiet" data-close>取消</button><button id="run" class="go">保存</button></div></div>
+  <div id="outRun" hidden><h2>正在处理</h2><p id="runText" role="status"></p><progress id="runBar" max="1" value="0"></progress></div>
+  <div id="outDone" hidden><h2 id="doneHead"></h2><p id="saveMsg" role="status"></p><ul id="doneList"></ul>
+    <div id="leftBox" hidden><p id="leftText"></p><ul id="leftList"></ul><button id="leftMark" class="go">把这些也涂黑</button></div>
+    <div class="row end"><button class="quiet" data-close>继续编辑</button><button id="save" class="go">再保存一次</button></div></div>
+</dialog>
+<dialog id="askDlg"><h2>离开这个文件？</h2><p>现在的修改还没有保存，离开后会丢失。</p><div class="row end"><button class="quiet" data-close>继续编辑</button><button id="askYes" class="go">离开</button></div></dialog>
+<dialog id="setDlg"><div class="cardhead"><h2>设置</h2><button id="setX" class="ic" data-close aria-label="关闭"></button></div>
+  <label for="langSel">语言</label><select id="langSel"></select>
+  <label class="check"><input type="checkbox" id="keep"><span>自动暂存还没保存的修改<small>文件会留在这台设备的浏览器里，刷新或意外关闭后可以继续。保存后就清除，最多留 7 天。和别人共用电脑时请关掉。有密码的文件不会暂存。</small></span></label>
+  <p id="keepMsg" class="msg" role="status"></p>
+  <details><summary>关于和开源授权</summary><p>文件只在这台设备上处理，不会上传。</p><ul id="licences"><li>MuPDF.js 1.28.6 © Artifex · AGPL-3.0</li><li>Tesseract.js 6.0.1 · Apache-2.0</li><li>Tesseract language data · Apache-2.0</li><li>Figtree © The Figtree Project Authors · OFL-1.1</li></ul><p>这个编辑器本身也用 AGPL-3.0 授权。</p></details>
+</dialog>
+<div id="toast" role="status"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

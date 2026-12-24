@@ -1,0 +1,17 @@
+{
+  "name": "pdf-editor",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "description": "Offline PDF editor. These packages are only used to check the files in web/ and to run the tests.",
+  "scripts": { "verify": "node scripts/verify.mjs", "test": "node --test tests/engine.test.mjs" },
+  "devDependencies": {
+    "@fontsource-variable/figtree": "5.3.1",
+    "@tesseract.js-data/chi_sim": "1.0.0",
+    "@tesseract.js-data/eng": "1.0.0",
+    "mupdf": "1.28.6",
+    "tesseract.js": "6.0.1",
+    "tesseract.js-core": "6.1.2"
+  }
+}
