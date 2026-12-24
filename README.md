@@ -15,7 +15,7 @@
 **1. 确认 exe 来自这份代码**
 
 ```
-gh attestation verify PDF-Editor.exe --repo 用户名/仓库名
+gh attestation verify PDF-Editor.exe --repo huikong90/pdf-editor
 ```
 
 或在 PowerShell 比对指纹，应该和 Release 里的 `.sha256.txt` 一样：
