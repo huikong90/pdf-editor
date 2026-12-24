@@ -28,7 +28,7 @@ const walk = d => readdirSync(d).flatMap(f => { const p = join(d, f); return sta
 const known = new Set([...FILES.map(f => f[0]), ...OURS]); for (const f of walk(at('web'))) if (!known.has(f)) say(false, `${f}: not on the list of known files`);
 
 for (const f of [...OURS.map(f => 'web/' + f), 'main.go', 'browser_windows.go', 'browser_other.go']) {
-  const urls = [...readFileSync(at(f), 'utf8').matchAll(/(?:https?|wss?):\/\/[^\s'"`)]*/g)].map(m => m[0]).filter(u => !/^http:\/\/www\.w3\.org\/2000\/svg/.test(u) && u !== 'http://');
+  const urls = [...readFileSync(at(f), 'utf8').matchAll(/(?:https?|wss?):\/\/[^\s'"`)]*/g)].map(m => m[0]).filter(u => !/^http:\/\/www\.w3\.org\/2000\/svg/.test(u) && u !== 'http://' && !/^http:\/\/127\.0\.0\.1(?::\d+)?(?:\/|$)/.test(u));   // 127.0.0.1 is always this computer itself
   say(!urls.length, `${f}: ${urls.length ? 'names ' + urls.join(', ') : 'names no outside address'}`);
 }
 if (bad) { console.error(`\n${bad} problem(s)`); process.exit(1); } console.log('\nEverything matches.');
