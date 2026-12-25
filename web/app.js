@@ -17,8 +17,8 @@ const S = { src: [], pages: [], cur: 0, items: [], form: {}, sel: 0, edit: 0, na
 const wm = { text: '', img: null, pos: 'tile', size: 30, alpha: 18, angle: -30, color: '#111111', scope: 'all', at: 0, tile: null };
 const num = { pos: '', fmt: 'n', from: 1 };
 const assets = [];                 // signatures {png, url, ratio}
-let nextId = 1, past = [], future = [], result = null, pick = new Set(), picking = false, plainName = false;
-let which = { mode: 'all', ids: new Set() };   // the pages to save: all, one (the page in view) or some (ids)
+let nextId = 1, past = [], future = [], result = null, pick = new Set(), plainName = false;
+let which = { mode: 'all', ids: new Set() };   // the pages to save: all, or some (ids)
 const nativeLines = new Map(), ocr = new Map();
 const cur = () => S.pages[S.cur], sel = () => S.items.find(i => i.id === S.sel), cuts = () => S.items.filter(i => i.kind === 'cut');
 const no = pid => S.pages.findIndex(p => p.id === pid);
@@ -43,9 +43,9 @@ async function getFile(url, total, onpart) {
   return new Uint8Array(await new Blob(parts).arrayBuffer());
 }
 /* ---- start screen ---- */
-const TASKS = [['pick', '只要其中几页', '选你要的页，存成新文件'], ['retext', '改 PDF 的字', '直接点字来改'], ['sign', '签名', '手写或用照片'], ['cut', '涂黑资料', '真正删除，不只盖住'], ['pages', '合并和整理', '排序、旋转、拆分'], ['mark', '加水印', '文字、图片和页码'], ['sel', '填表格', '直接在页面上填']];
+const TASKS = [['retext', '改 PDF 的字', '直接点字来改'], ['sign', '签名', '手写或用照片'], ['cut', '涂黑资料', '真正删除，不只盖住'], ['pages', '合并和整理', '排序、旋转、拆分'], ['mark', '加水印', '文字、图片和页码'], ['sel', '填表格', '直接在页面上填']];
 let task = 'sel', ready, isReady = false;
-$('tasks').append(...TASKS.map(([id, t, s]) => { const b = el('button', { id: 'task-' + id }, icon({ sel: 'form', pick: 'out' }[id] ?? id), el('span', {}, el('b', { textContent: t }), el('small', { textContent: s }))); b.onclick = () => { task = id; $('file').click(); }; return b; }));
+$('tasks').append(...TASKS.map(([id, t, s]) => { const b = el('button', { id: 'task-' + id }, icon(id === 'sel' ? 'form' : id), el('span', {}, el('b', { textContent: t }), el('small', { textContent: s }))); b.onclick = () => { task = id; $('file').click(); }; return b; }));
 $('drop').addEventListener('click', () => { task = 'sel'; });
 $('drop').tabIndex = 0; $('drop').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); task = 'sel'; $('file').click(); } };
 $('trySample').onclick = async () => { task = 'sel'; if (await engine()) { load(E.sample(M), T('示例账单.pdf'), { demo: true }); demoItems(); } };
@@ -62,7 +62,7 @@ async function load(data, name, { demo = false, password = '', then } = {}) {
   draft = { id: Date.now(), files: 0, last: '' }; past = []; future = []; buttons(); nativeLines.clear(); ocr.clear(); pics.clear(); sizes.clear(); views.clear(); pick = new Set(); which = { mode: 'all', ids: new Set() }; plainName = false; hush.clear();
   wm.text = ''; wm.img = null; $('wmText').value = ''; makeTile(); $('wmMore').hidden = true; num.pos = ''; $('num-0').checked = true; $('numMore').hidden = true; wm.scope = 'all'; $('scope-a').checked = true; num.from = 1; $('numFrom').value = 1; wmLast = wmPart(); wmKey = ''; thumbCache.clear(); closeFind();
   $('name').textContent = name; $('findMsg').textContent = ''; $('find').value = ''; $('newPass').value = ''; $('organiser').hidden = true;
-  view(false); $('toast').classList.remove('show'); rebuild(); $('scroller').scrollTop = $('scroller').scrollLeft = 0; setTool(['pages', 'pick'].includes(task) ? 'sel' : task); if (task === 'pages' || task === 'pick') organise(true, task === 'pick'); task = 'sel'; then?.();
+  view(false); $('toast').classList.remove('show'); rebuild(); $('scroller').scrollTop = $('scroller').scrollLeft = 0; setTool(task === 'pages' ? 'sel' : task); if (task === 'pages') organise(true); task = 'sel'; then?.();
 }
 function openSrc(data, name, password, again) {
   try { const doc = E.openDoc(M, data, password); if ($('pwDlg').open) $('pwDlg').close(); return { data, password, doc, name }; }
@@ -112,7 +112,7 @@ let leaving; const leave = f => { if (S.dirty && !S.demo) { leaving = f; $('askD
 $('askYes').onclick = () => { $('askDlg').close(); S.dirty = false; leaving?.(); };
 async function openFiles(list) {                          // the first opens, the others are joined on
   if (!list.length || !await engine()) return; const [f, ...rest] = list, data = await readFile(f); if (!data) return;
-  if (rest.length && task !== 'pick') task = 'pages'; load(data, f.name.replace(/\.(png|jpe?g|webp)$/i, '.pdf'), { then: () => rest.length && addFiles(rest) });
+  if (rest.length) task = 'pages'; load(data, f.name.replace(/\.(png|jpe?g|webp)$/i, '.pdf'), { then: () => rest.length && addFiles(rest) });
 }
 $('file').onchange = e => { const l = [...e.target.files]; e.target.value = ''; openFiles(l); };
 $('goHome').onclick = async () => { endEdit(); const back = () => { S.dirty = false; view(true); showDrafts(); }; if (S.dirty && await keepNow()) back(); else leave(() => { dropDraft(); back(); }); };
@@ -445,9 +445,9 @@ const thumb = (p, i) => { const d = el('button', { className: 'th', ariaLabel: T
 let railKey = ''; function rail() { const key = S.pages.map(p => p.id + ':' + p.rot).join(); if (key !== railKey) { railKey = key; $('railList').replaceChildren(...S.pages.map((p, i) => { const d = thumb(p, i); d.onclick = () => show(no(p.id), true); return d; })); } markRail(); }
 function markRail() { for (const d of $('railList').children) { const on = +d.dataset.pid === cur().id; if (on !== d.classList.contains('cur')) { d.classList.toggle('cur', on); if (on && d.offsetParent) { const l = $('railList'), a = d.offsetTop - l.offsetTop; if (a < l.scrollTop || a + d.offsetHeight > l.scrollTop + l.clientHeight) l.scrollTop = a - 60; } } } }
 $('organise').onclick = () => organise(true); $('orgDone').onclick = () => organise(false);
-function organise(on, only = false) { endEdit(); picking = on && only; if (on) { S.sel = 0; if (!$('card').hidden || S.tool !== 'sel') setTool('sel'); $('organiser').hidden = false; pick = new Set(); grid(); } else { $('organiser').hidden = true; rebuild(); } markTools(); }
-const ACTS = [['pgTurn', 'turn', '旋转'], ['pgUp', 'left', '前移'], ['pgDown', 'right', '后移'], ['pgCopy', 'copy', '复制'], ['pgDel', 'del', '删除'], ['pgBlank', 'blank', '空白页'], ['pickAll', 'all', '全选']];
-$('addBtn').prepend(icon('plus')); $('pgOut').prepend(icon('out')); $('acts').append(...ACTS.map(([id, i, t]) => el('button', { id }, icon(i), el('span', { textContent: t }))));
+function organise(on) { endEdit(); if (on) { S.sel = 0; if (!$('card').hidden || S.tool !== 'sel') setTool('sel'); $('organiser').hidden = false; pick = new Set(); grid(); } else { $('organiser').hidden = true; rebuild(); } markTools(); }
+const ACTS = [['pgTurn', 'turn', '旋转'], ['pgUp', 'left', '前移'], ['pgDown', 'right', '后移'], ['pgCopy', 'copy', '复制'], ['pgDel', 'del', '删除'], ['pgOut', 'out', '只保存选中的页'], ['pgBlank', 'blank', '空白页'], ['pickAll', 'all', '全选']];
+$('addBtn').prepend(icon('plus')); $('acts').append(...ACTS.map(([id, i, t]) => el('button', { id }, icon(i), el('span', { textContent: t }))));
 let dragId = 0, lastPick = 0;
 function grid() {
   $('grid').replaceChildren(...S.pages.map((p, i) => {
@@ -457,7 +457,7 @@ function grid() {
     d.ondrop = e => { if (!dragId) return; e.preventDefault(); const from = no(dragId); dragId = 0; d.classList.remove('into'); if (pick.has(p.id)) return; const mv = S.pages.filter(q => pick.has(q.id)), rest = S.pages.filter(q => !pick.has(q.id)), at = rest.findIndex(q => q.id === p.id) + (from < no(p.id) ? 1 : 0); snap(); rest.splice(at, 0, ...mv); reorder(rest); }; return d;
   })); markGrid();
 }
-function markGrid() { for (const d of $('grid').children) { const on = pick.has(+d.dataset.pid); d.classList.toggle('pick', on); d.setAttribute('aria-pressed', on); } $('pickText').textContent = pick.size ? T('选了 {0} 页，共 {1} 页', pick.size, S.pages.length) : picking ? T('共 {0} 页。点一下你要的页，再按“只保存选中的页”。', S.pages.length) : T(matchMedia('(pointer:coarse)').matches ? '共 {0} 页。点一下选页，再移动、旋转或删除。' : '共 {0} 页。点一下选页，拖动可以排序。', S.pages.length); $('pickAll').lastChild.textContent = T(S.pages.length && pick.size === S.pages.length ? '取消全选' : '全选'); for (const b of ['pgTurn', 'pgUp', 'pgDown', 'pgCopy', 'pgDel', 'pgOut']) $(b).disabled = !pick.size; }
+function markGrid() { for (const d of $('grid').children) { const on = pick.has(+d.dataset.pid); d.classList.toggle('pick', on); d.setAttribute('aria-pressed', on); } $('pickText').textContent = pick.size ? T('选了 {0} 页，共 {1} 页', pick.size, S.pages.length) : T(matchMedia('(pointer:coarse)').matches ? '共 {0} 页。点一下选页，再移动、旋转或删除。' : '共 {0} 页。点一下选页，拖动可以排序。', S.pages.length); $('pickAll').lastChild.textContent = T(S.pages.length && pick.size === S.pages.length ? '取消全选' : '全选'); for (const b of ['pgTurn', 'pgUp', 'pgDown', 'pgCopy', 'pgDel', 'pgOut']) $(b).disabled = !pick.size; }
 const reorder = list => { S.pages = list; rebuild(); };
 $('pickAll').onclick = () => { pick = pick.size === S.pages.length ? new Set() : new Set(S.pages.map(p => p.id)); markGrid(); };
 $('pgTurn').onclick = () => { snap(); for (const p of S.pages) if (pick.has(p.id)) { const [w, h] = sizeOf(p); for (const i of S.items) if (i.pid === p.id) turnItem(i, w, h); p.rot = (p.rot + 90) % 360; } rebuild(); };
@@ -592,7 +592,7 @@ $('numFmt').onchange = e => { num.fmt = e.target.value; wmStep('numFmt' + num.fm
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 const pane = k => { for (const x of ['outSet', 'outRun', 'outDone']) $(x).hidden = x !== k; }, val = n => document.querySelector(`[name=${n}]:checked`).value;
 $('export').onclick = () => { endEdit(); finish(); };
-const chosen = () => which.mode === 'one' ? [cur()] : which.mode === 'some' ? S.pages.filter(p => which.ids.has(p.id)) : S.pages;
+const chosen = () => which.mode === 'some' ? S.pages.filter(p => which.ids.has(p.id)) : S.pages;
 function pagesFrom(text) {                                // "1-3, 5" to page numbers from 0, or null when it makes no sense
   const t = text.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/\s*(?:[-–—−~～－]|到|至)\s*/g, '-').split(/[,，、;；.\s]+/).filter(Boolean), out = new Set();
   for (const s of t) { const m = /^(\d+)(?:-(\d+))?$/.exec(s); if (!m) return null; let a = +m[1], b = +(m[2] ?? a); if (a > b) [a, b] = [b, a]; if (a < 1 || b > S.pages.length) return null; for (let i = a; i <= b; i++) out.add(i - 1); }
@@ -601,7 +601,6 @@ function pagesFrom(text) {                                // "1-3, 5" to page nu
 const pagesAs = list => { const out = []; for (const i of list) { const l = out[out.length - 1]; if (l && l[1] === i - 1) l[1] = i; else out.push([i, i]); } return out.map(([a, b]) => a === b ? a + 1 : `${a + 1}-${b + 1}`).join(', '); };
 document.querySelectorAll('[name=which]').forEach(r => r.onchange = () => { which.mode = r.value; showWhich(); if (r.value === 'some') $('whichIn').focus(); });
 $('whichIn').oninput = () => { const l = pagesFrom($('whichIn').value); which.ids = new Set([...l ?? []].map(i => S.pages[i].id)); outline(); };
-$('whichSee').onclick = () => { $('outDlg').close(); organise(true, true); pick = new Set(which.ids); markGrid(); };
 function showWhich() { $('whichIn').value = pagesAs(S.pages.flatMap((p, i) => which.ids.has(p.id) ? [i] : [])); outline(); }
 /* what is still readable on the pages that will be saved */
 let autoName = '', seenRun = 0, seen = [], known = [];
@@ -628,7 +627,7 @@ $('seenMark').onclick = () => { const l = [...$('seenList').querySelectorAll(':c
 $('scanRead').onclick = () => { const s = new Set(), l = chosen().filter(p => isScan(p) && !s.has(p.src + ':' + p.idx) && s.add(p.src + ':' + p.idx)); $('outDlg').close(); if (!$('organiser').hidden) organise(false); read(l); };
 function finish() {
   which.ids = new Set([...which.ids].filter(i => no(i) >= 0)); if (which.mode === 'some' && !which.ids.size) which.mode = 'all';
-  $('outName').value = autoName = ''; $('which').hidden = S.pages.length < 2; $('which-1').nextSibling.textContent = T('只有第 {0} 页', S.cur + 1); $('which-' + which.mode[0].replace('o', '1')).checked = true; $('outMsg').textContent = ''; $('dropRow').hidden = !S.src[0].password; showWhich(); pane('outSet'); $('outDlg').showModal(); $('run').focus({ focusVisible: false });
+  $('outName').value = autoName = ''; $('which').hidden = S.pages.length < 2; $('which-' + which.mode[0]).checked = true; $('outMsg').textContent = ''; $('dropRow').hidden = !S.src[0].password; showWhich(); pane('outSet'); $('outDlg').showModal(); $('run').focus({ focusVisible: false });
 }
 function outline() {                                      // the summary, again after every change of pages
   const list = chosen(), ids = new Set(list.map(p => p.id)), its = S.items.filter(i => ids.has(i.pid)), c = k => its.filter(k).length, bits = [];

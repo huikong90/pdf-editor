@@ -168,16 +168,11 @@ PDF 编辑器 | PDF editor | Editor PDF
 后移 | Move later | Lebih akhir
 复制 | Duplicate | Salin
 只保存选中的页 | Save only selected pages | Simpan halaman dipilih sahaja
-只要其中几页 | Keep only some pages | Ambil beberapa halaman sahaja
-选你要的页，存成新文件 | Pick the pages you need and save them as a new file | Pilih halaman yang perlu dan simpan sebagai fail baharu
-共 {0} 页。点一下你要的页，再按“只保存选中的页”。 | {0} page[s]. Click the pages you need, then “Save only selected pages”. | {0} halaman. Klik halaman yang perlu, kemudian “Simpan halaman dipilih sahaja”.
 保存哪些页 | Which pages to save | Halaman mana untuk disimpan
 全部 | All | Semua
-自己选 | Choose | Pilih sendiri
-只有第 {0} 页 | Only page {0} | Halaman {0} sahaja
+选几页 | Some pages | Beberapa halaman
 要保存的页码 | Page numbers to save | Nombor halaman untuk disimpan
 例如 1-3, 5 | For example 1-3, 5 | Contohnya 1-3, 5
-看着页面选 | Pick by sight | Pilih dengan melihat
 请写要保存的页码，例如 1-3, 5。这个文件有 {0} 页。 | Type the pages to save, for example 1-3, 5. This file has {0} page[s]. | Taip halaman untuk disimpan, contohnya 1-3, 5. Fail ini ada {0} halaman.
 正在检查还有没有个人资料 | Checking for personal details | Menyemak maklumat peribadi
 要保存的页里还看得到这些资料： | These details can still be seen on the pages you are saving: | Maklumat ini masih kelihatan pada halaman yang akan disimpan:
