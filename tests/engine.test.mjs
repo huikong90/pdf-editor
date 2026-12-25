@@ -38,3 +38,26 @@ test('passwords can be added and removed', async () => {
 test('hidden words over a scan leave out what is blacked out', async () => {
   const s = E.blankPdf(M, 595, 842), w = 'SCANNED SECRET 123', { out } = await save(s, { items: [{ p: 0, kind: 'cut', r: [190, 145, 300, 170] }], ocr: { 0: [{ text: w, boxes: [...w].map((_, i) => [96 + i * 13.6, 146, 109 + i * 13.6, 168]) }] } }); assert.doesNotMatch(text(out), /SECRET/); assert.match(text(out), /123/);
 });
+
+/* ---- what is still readable is pointed out before saving ---- */
+const statement = () => {                                 // made-up card statement
+  const d = new M.PDFDocument(), F = d.addSimpleFont(new M.Font('Helvetica'), 'Latin'), page = a => d.insertPage(-1, d.addPage([0, 0, 595, 842], 0, { Font: { F } }, a.map(([x, y, s]) => `BT /F 10 Tf ${x} ${842 - y} Td (${s}) Tj ET`).join('\n')));
+  page([[50, 40, 'EXAMPLE BANK BERHAD'], [50, 52, 'Menara Contoh, 100 Jalan Bank'], [50, 64, '50050 Kuala Lumpur'], [50, 120, 'MR LOW JIA HAO'], [50, 132, 'NO 12 JALAN SS 2/24'], [50, 144, '47300 PETALING JAYA'], [350, 120, 'Statement Date'], [450, 120, '01 DEC 2026'],
+    [50, 200, 'EXAMPLE VISA PLATINUM'], [50, 215, 'TEO KAI WEN'], [200, 215, 'XXXX XXXX XXXX 1234'], [50, 260, '01/12 GRAB FOOD KUALA LUMPUR'], [50, 272, '02/12 LEE WEE ENTERPRISE'], [50, 284, 'Previous Balance'], [50, 350, 'Name: Siti Aminah'], [50, 362, 'Transfer to Ahmad bin Ali RM 20']]);
+  page([[50, 60, 'Thank you, Low Jia  Hao'], [50, 80, 'Total Minimum Payment'], [50, 100, 'PRIVATE-PAGE-2']]); return d.saveToBuffer('').asUint8Array().slice();
+};
+const linesOf = b => { const d = E.openDoc(M, b); return pages(d.countPages()).map(p => E.textLines(d.loadPage(p.idx))); };
+test('names, addresses, masked card numbers and card names are found, a bank and shops are not', () => {
+  const h = E.personal(linesOf(statement())), of = k => h.filter(x => x.kind === k).map(x => x.text);
+  assert.deepEqual(of('name'), ['LOW JIA HAO', 'TEO KAI WEN', 'Siti Aminah', 'Ahmad bin Ali', 'Low Jia  Hao']); assert.deepEqual(of('address'), ['NO 12 JALAN SS 2/24', '47300 PETALING JAYA']); assert.deepEqual(of('account'), ['XXXX XXXX XXXX 1234']); assert.deepEqual(of('card'), ['EXAMPLE VISA PLATINUM']);
+});
+test('blacking out everything that was found leaves none of it in the file', async () => {
+  const s = statement(), { out } = await save(s, { items: E.personal(linesOf(s)).map(h => ({ p: h.p, kind: 'cut', r: h.r })) }); assert.deepEqual(E.personal(linesOf(out)), []); assert.match(text(out), /GRAB FOOD/);
+});
+test('a short name that is still elsewhere is pointed out after saving', async () => {
+  const s = statement(), hit = E.findAll(linesOf(s)[0], 'LOW')[0], { report } = await save(s, { items: [{ p: 0, kind: 'cut', r: hit.r }] }); assert.ok(report.leftovers.some(l => l.p === 1 && l.text === 'Low'));
+});
+test('saving some pages leaves nothing of the others, form answers included', async () => {
+  const d = new M.PDFDocument(statement()), pg = d.loadPage(1), w = d.addObject({ Type: 'Annot', Subtype: 'Widget', FT: 'Tx', T: d.newString('q'), V: d.newString('FORM-ANSWER-2'), Rect: [50, 50, 200, 70], F: 4 }); pg.getObject().put('Annots', [w]); d.getTrailer().get('Root').put('AcroForm', { Fields: [w] });
+  const { out } = await save(d.saveToBuffer('').asUint8Array().slice(), { pages: [{ src: 0, idx: 0, rot: 0 }] }); assert.doesNotMatch(raw(out), /PRIVATE-PAGE-2|FORM-ANSWER-2/);
+});

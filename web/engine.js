@@ -139,7 +139,7 @@ export const PATTERNS = {
   ic: /(?<![\dA-Z])(?:\d{6}[- ]?\d{2}[- ]?\d{4}|[STFGM]\d{7}[A-Z]|\d{17}[\dXx])(?![\dA-Z])/g,
   phone: /(?<![\d-])(?:\+?6?01\d[- ]?\d{3,4}[- ]?\d{4}|\+?6?0[3-9]\d?[- ]\d{3,4}[- ]?\d{4})(?![\d-])/g,
   email: /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g,
-  account: /(?<!\d)(?:\d[ -]?){9,18}\d(?!\d)/g,
+  account: /(?<!\d)(?:\d[ -]?){9,18}\d(?!\d)|(?<![\w*•])(?=[\d* •Xx-]{0,16}?[Xx*•]{3})[\dXx*•](?:[\dXx*•]|[ -](?=[\dXx*•])){3,22}\d{3}(?!\w)/g,   // whole numbers, or partly masked ones such as XXXX XXXX XXXX 1234
   money: /(?:RM|MYR|SGD|USD|HKD|CNY|US\$|HK\$|S\$|\$|¥|€|£)\s?-?\d[\d,]*(?:\.\d+)?/gi
 };
 
@@ -153,6 +153,71 @@ export function findAll(lines, what) {
     }
   }
   return out;
+}
+
+/* ---- personal details that are still on the pages ----
+ Numbers and addresses follow a pattern. A name does not, so it is judged by what stands around it: a label ("Name:"), a title (Mr),
+ bin / binti / a/l, a common surname alone in its place, or being the top line of a postal address. It can miss some and be wrong. */
+const words_ = t => new Set(t.split(' '));
+const NOT_NAME = words_('RM MYR SGD USD BANK BANKING BERHAD BHD SDN LTD LIMITED INC PLC LLC CORP COMPANY GROUP HOLDINGS ENTERPRISE TRADING STORE SHOP MART RESTAURANT RESTORAN KEDAI KOPITIAM CAFE HOTEL CLINIC KLINIK HOSPITAL PHARMACY SERVICES CARD CARDS CREDIT DEBIT VISA MASTERCARD AMEX AMERICAN EXPRESS PLATINUM SIGNATURE INFINITE GOLD CLASSIC WORLD TITANIUM STATEMENT ACCOUNT ACCOUNTS SAVINGS CURRENT SUMMARY PAYMENT PAYMENTS DUE DATE TOTAL AMOUNT BALANCE OPENING CLOSING PREVIOUS MINIMUM LIMIT AVAILABLE CUSTOMER SERVICE CENTRE CENTER CONTACT PAGE TRANSACTION TRANSACTIONS DETAILS DESCRIPTION REFERENCE PURCHASE PURCHASES CASH CASHBACK REBATE REWARD REWARDS POINTS INTEREST FEE FEES CHARGE CHARGES TAX INVOICE RECEIPT NUMBER NAME NAMA NO TYPE THE AND OF FOR TO FROM IN ON AT BY WITH YOUR YOU OUR WE IS ARE THIS THAT PLEASE DEAR SIR MADAM TRANSFER ONLINE MOBILE INTERNET SALARY RENT MONTHLY ANNUAL NEW OLD MEMBER HOLDER CARDHOLDER PRINCIPAL SUPPLEMENTARY PRIVATE CONFIDENTIAL JALAN JLN LORONG LRG TAMAN TMN KAMPUNG KG PERSIARAN LEBUH LEBUHRAYA MENARA WISMA PLAZA BLOK BLOCK TINGKAT LEVEL FLOOR UNIT LOT NO. ROAD STREET AVENUE DRIVE LANE BANDAR SEKSYEN SECTION APARTMENT KONDOMINIUM CONDOMINIUM RESIDENCE KUALA LUMPUR SELANGOR JOHOR BAHRU PENANG PULAU PINANG PERAK KEDAH PERLIS KELANTAN TERENGGANU PAHANG MELAKA NEGERI SEMBILAN SABAH SARAWAK LABUAN PUTRAJAYA MALAYSIA SINGAPORE PETALING JAYA SHAH ALAM PENYATA AKAUN KAD KREDIT TARIKH JUMLAH BAKI BAYARAN URUSNIAGA MUKA SURAT PELANGGAN JANUARY FEBRUARY MARCH APRIL MAY JUNE JULY AUGUST SEPTEMBER OCTOBER NOVEMBER DECEMBER JAN FEB MAR APR JUN JUL AUG SEP OCT NOV DEC MONDAY TUESDAY WEDNESDAY THURSDAY FRIDAY SATURDAY SUNDAY');
+const SURNAMES = words_('ANG AU BEH BOEY BONG CHAI CHAN CHANG CHEAH CHEE CHEN CHENG CHEONG CHEW CHIA CHIN CHONG CHOO CHOW CHOY CHU CHUA CHUAH CHUNG FONG FOO FOONG GAN GOH HENG HIEW HO HOO HUANG KANG KHAW KHOO KHOR KOAY KOH KOK KONG KUAN KUEK LAI LAM LAU LEE LEONG LEOW LEW LI LIAU LIEW LIM LIN LIU LOH LOKE LOO LOOI LU LUI LUM MAH MOK NEOH NG NGU ONG OOI OW PANG PHANG PHUA POH QUAH QUEK SEAH SEOW SIA SIEW SIOW SIN SOH SOO SOON TAI TAN TANG TAY TEE TEH TEO TEOH TEY THAM THONG TIEW TING TIONG TOH TSEN VOON WANG WEE WONG WOO WU XU YAP YANG YEAP YEE YEO YEOH YEW YIP YONG YONG YOONG YU YUEN ZHANG ZHAO');
+const TITLES = words_('MR MRS MS MDM MISS DR ENCIK EN PUAN PN CIK TUAN DATO DATUK DATIN DEAR'), ALONE = words_('MR MRS MDM ENCIK PUAN CIK'), LINK = /^(?:bin|binti|bte|bt|a\/[lp]|[sd]\/o|@)$/i;
+const LABEL = /^(?:(?:(?:full|customer|card ?holder|card ?member|account(?: holder)?|applicant|employee|member|patient|passenger|guest|student|payee|beneficiary|recipient)(?:'s|’s)? +)?name(?: of (?:card|account) ?holder| on card)?|card ?holder|card ?member|account holder|nama(?: (?:penuh|pelanggan|pemegang(?: (?:kad|akaun))?|pemohon|pekerja))?|(?:客户|持卡人|中文)?姓名|持卡人|[户戶]名|[账帳][户戶]名[称稱])(?:\s*[:：]\s*|\s*$|\s+(?=[A-Z]))/i;
+const POSTCODE = /(?:^|[\s,])(?:\d{5},?\s+[A-Z][A-Za-z .]{2,}|SINGAPORE\s+\(?\d{6}\)?)/i, REGION = /^(?:(?:W\.? ?P\.?|WILAYAH PERSEKUTUAN|KUALA LUMPUR|SELANGOR|JOHOR|PENANG|PULAU PINANG|PERAK|KEDAH|PERLIS|KELANTAN|TERENGGANU|PAHANG|MELAKA|NEGERI SEMBILAN|SABAH|SARAWAK|LABUAN|PUTRAJAYA|MALAYSIA|SINGAPORE)[ ,.]*)+$/i;
+const CARD = /(?:(?:[A-Z][\w&'’-]*|\d) ){0,4}(?:VISA|MASTER ?CARD|AMERICAN EXPRESS|AMEX|UNION ?PAY)(?: (?:PLATINUM|SIGNATURE|INFINITE|GOLD|CLASSIC|WORLD|ELITE|TITANIUM|BUSINESS|PREMIER|REWARDS|CASHBACK|DEBIT|CREDIT|CARD-?i?))*(?!\w)/gi;
+export const cardIn = t => t.match(CARD)?.[0] ?? '';
+
+// A line cut at its wide gaps, as in pieceAt: columns are separate things.
+function piecesOf(l) {
+  const out = [], N = l.text.length; let a = 0;
+  for (let i = 1; i <= N; i++) if (i === N || l.boxes[i][0] - l.boxes[i - 1][2] > (l.boxes[i][3] - l.boxes[i][1]) * .9) { let s = a, z = i; while (s < z && /\s/.test(l.text[s])) s++; while (z > s && /\s/.test(l.text[z - 1])) z--; if (z > s) { const b = l.boxes[s], e = l.boxes[z - 1]; out.push({ l, a: s, z, text: l.text.slice(s, z), x0: b[0], x1: e[2], y0: b[1], y1: b[3] }); } a = i; }
+  return out;
+}
+// Runs of words that could be a name: {a, z, n, title, link, first} with positions in the text.
+function nameRuns(text) {
+  const runs = []; let run = null, title = ''; const stop = () => { if (run) { while (run.w.length && LINK.test(run.w[run.w.length - 1][0])) run.w.pop(); if (run.w.length) { const e = run.w[run.w.length - 1]; runs.push({ a: run.w[0].index, z: e.index + e[0].length, n: run.w.filter(w => !LINK.test(w[0])).length, title: run.title, link: run.w.some(w => LINK.test(w[0]) && w[0] !== '@'), first: run.w[0][0].toUpperCase() }); } } run = null; };
+  for (const w of text.matchAll(/[^\s,:;()]+/g)) {
+    const u = w[0].toUpperCase().replace(/[.'’]+$/, ''), gap = run && text.slice(run.end, w.index);
+    if (run && /[,:;()]/.test(gap)) stop();
+    if (!run && TITLES.has(u) && /^[A-Z]/.test(w[0])) { title = u; continue; }
+    const ok = LINK.test(w[0]) ? !!run : /^[A-Z][A-Za-z'’.-]*$/.test(w[0]) && !NOT_NAME.has(u) || /^[\u3400-\u9fff]{2,4}$/.test(w[0]);
+    if (!ok) { stop(); title = ''; continue; }
+    if (!run) run = { w: [], title }; run.w.push(w); run.end = w.index + w[0].length; title = '';
+  }
+  stop(); return runs;
+}
+const flexible = t => { const k = t.trim().split(/\s+/).map(w => w.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&')).join('\\s+'); return new RegExp((/^[A-Za-z]/.test(t) ? '(?<![A-Za-z])' : '') + k + (/[A-Za-z]$/.test(t.trim()) ? '(?![A-Za-z])' : ''), 'gi'); };
+/* pages: lines of every page. Gives [{p, kind: name|address|ic|phone|email|account|card, text, r, at: middle of every character}] */
+export function personal(pages) {
+  const out = [], add = (p, kind, l, a, z) => {
+    while (a < z && /\s/.test(l.text[a])) a++; while (z > a && /\s/.test(l.text[z - 1])) z--; if (z <= a) return;
+    if (out.some(o => o.p === p && o.l === l && o.a < z && o.z > a)) return;
+    out.push({ p, kind, l, a, z, text: l.text.slice(a, z), r: spanRect(l, a, z), at: l.boxes.slice(a, z).filter((_, i) => /\S/.test(l.text[a + i])).map(b => [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]) });
+  };
+  pages.forEach((lines, p) => { for (const kind of ['ic', 'phone', 'email', 'account']) for (const l of lines) for (const m of l.text.matchAll(PATTERNS[kind])) add(p, kind, l, m.index, m.index + m[0].length); });
+  pages.forEach((lines, p) => {
+    const all = lines.flatMap(piecesOf), named = (q, r) => add(p, 'name', q.l, q.a + r.a, q.a + r.z);
+    const whole = q => { const rs = nameRuns(q.text); return rs.length === 1 && !/[A-Za-z\d]/.test(q.text.slice(rs[0].z)) && !/[a-z\d]/i.test(q.text.slice(0, rs[0].a).replace(/^\s*[A-Za-z]+\.?\s+/, m => TITLES.has(m.trim().replace('.', '').toUpperCase()) ? '' : m)) ? rs[0] : null; };
+    for (const q of all) {
+      const m = LABEL.exec(q.text);
+      if (m) {
+        const rest = q.text.slice(m[0].length); let v = q, off = m[0].length;
+        if (!rest.trim()) { off = 0; const h = q.y1 - q.y0, mid = (q.y0 + q.y1) / 2; v = all.filter(o => o !== q && o.x0 >= q.x1 - 1 && mid > o.y0 && mid < o.y1).sort((a, b) => a.x0 - b.x0)[0] ?? all.filter(o => o !== q && Math.abs(o.x0 - q.x0) < 5 && o.y0 > mid && o.y0 - q.y1 < h * 1.5).sort((a, b) => a.y0 - b.y0)[0]; if (v && /^\s*[:：]\s*/.test(v.text)) off = /^\s*[:：]\s*/.exec(v.text)[0].length; }
+        const r = v && nameRuns(v.text.slice(off))[0]; if (r && !/[A-Za-z\d]/.test(v.text.slice(off, off + r.a).replace(/^[A-Za-z]+\.?\s/, ''))) named(v, { a: r.a + off, z: r.z + off });
+      }
+      for (const r of nameRuns(q.text)) if (r.n <= 7 && (r.link && r.n >= 2 || r.title && (r.n >= 2 || ALONE.has(r.title)))) named(q, r);
+      const numbers = q.text.replace(/[\dXx*•][\dXx*• -]{3,}/g, m => ' '.repeat(m.length)), s = nameRuns(numbers); if (s.length === 1 && s[0].n >= 2 && s[0].n <= 4 && SURNAMES.has(s[0].first) && !/[A-Za-z\d]/.test(numbers.slice(0, s[0].a) + numbers.slice(s[0].z))) named(q, s[0]);
+      if (POSTCODE.test(q.text)) {                        // walk up the address to the person it is sent to
+        const chain = [q]; for (let c = q; chain.length < 8;) { const up = all.filter(o => o.y0 < c.y0 - 1 && Math.abs(o.x0 - c.x0) < 3 && c.y0 - o.y0 < Math.max(c.y1 - c.y0, o.y1 - o.y0) * 2.2).sort((a, b) => b.y0 - a.y0)[0]; if (!up) break; chain.push(c = up); }
+        for (let i = 1; i < chain.length; i++) { const r = whole(chain[i]); if (!r || r.n < 2) continue; named(chain[i], r); for (const o of chain.slice(0, i)) add(p, 'address', o.l, o.a, o.z);
+          for (let c = q; ;) { const next = all.find(o => o.y0 > c.y0 + 1 && Math.abs(o.x0 - q.x0) < 3 && o.y0 - c.y0 < (c.y1 - c.y0) * 2.2 && REGION.test(o.text)); if (!next) break; add(p, 'address', next.l, next.a, next.z); c = next; } break; }
+      }
+    }
+  });
+  const names = [...new Set(out.filter(o => o.kind === 'name' && (/\s/.test(o.text) || /[\u3400-\u9fff]{2}/.test(o.text))).map(o => o.text))].slice(0, 40);
+  for (const t of names) { const x = flexible(t); pages.forEach((lines, p) => { for (const l of lines) for (const m of l.text.matchAll(x)) add(p, 'name', l, m.index, m.index + m[0].length); }); }
+  pages.forEach((lines, p) => { for (const l of lines) for (const q of piecesOf(l)) for (const m of q.text.matchAll(CARD)) add(p, 'card', l, q.a + m.index, q.a + m.index + m[0].length); });
+  return out.sort((a, b) => a.p - b.p || a.r[1] - b.r[1] || a.r[0] - b.r[0]).map(({ l, a, z, ...o }) => o);
 }
 
 export function textIn(lines, r) {
@@ -464,8 +529,8 @@ async function buildOnce(M, job, progress) {
   const chk = openDoc(M, out, pw || (job.dropPassword ? '' : job.sources[0].password)); if (chk.countPages() !== count) throw new Error('page count changed');
   for (const [p, rs] of byPage) { const pg = chk.loadPage(p), ls = textLines(pg), sig = job.items.filter(i => i.p === p && i.kind === 'txt'); if (rs.some(r => !sig.some(i => hits(i.r, r)) && textIn(ls, r).length)) throw new Error('text left in a box'); pg.destroy(); }
   report.scan = cuts.length > 0 && !removedText.length;
-  const want = [...new Set(removedText.map(t => t.t).filter(t => { const k = t.replace(/\s/g, ''); return k.length >= 5 || k.length >= 2 && /[\u3400-\u9fff]/.test(k); }))].slice(0, 60);
-  if (want.length) for (let p = 0; p < count; p++) { const pg = chk.loadPage(p), ls = textLines(pg); pg.destroy(); const seen = job.ocr?.[p] ?? []; for (const w of want) { const digits = w.replace(/\D/g, ''), t = digits.length >= 6 && /^[\d\s()+-]+$/.test(w) ? new RegExp('(?<!\\d)' + [...digits].join('[\\s-]?') + '(?!\\d)', 'g') : w; const scan = findAll(seen, t); for (const hit of [...scan, ...findAll(ls, t).filter(q => !scan.some(o => hits(o.r, q.r)))]) if (!(byPage.get(p) ?? []).some(r => hits(r, hit.r))) report.leftovers.push({ p, r: hit.r, text: hit.text }); } }
+  const want = [...new Set(removedText.map(t => t.t).filter(t => { const k = t.replace(/\s/g, ''); return k.length >= 5 || k.length >= 2 && /[\u3400-\u9fff]/.test(k) || /^[A-Z][A-Za-z]{1,3}$/.test(k) && !NOT_NAME.has(k.toUpperCase()); }))].slice(0, 60);
+  if (want.length) for (let p = 0; p < count; p++) { const pg = chk.loadPage(p), ls = textLines(pg); pg.destroy(); const seen = job.ocr?.[p] ?? []; for (const w of want) { const digits = w.replace(/\D/g, ''), t = digits.length >= 6 && /^[\d\s()+-]+$/.test(w) ? new RegExp('(?<!\\d)' + [...digits].join('[\\s-]?') + '(?!\\d)', 'g') : flexible(w); const scan = findAll(seen, t); for (const hit of [...scan, ...findAll(ls, t).filter(q => !scan.some(o => hits(o.r, q.r)))]) if (!(byPage.get(p) ?? []).some(r => hits(r, hit.r))) report.leftovers.push({ p, r: hit.r, text: hit.text }); } }
   chk.destroy();
   return { out, report };
 }

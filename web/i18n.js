@@ -167,7 +167,28 @@ PDF 编辑器 | PDF editor | Editor PDF
 前移 | Move earlier | Lebih awal
 后移 | Move later | Lebih akhir
 复制 | Duplicate | Salin
-另存选中的页 | Save selected pages | Simpan halaman dipilih
+只保存选中的页 | Save only selected pages | Simpan halaman dipilih sahaja
+保存哪些页 | Which pages to save | Halaman mana untuk disimpan
+全部 | All | Semua
+选几页 | Some pages | Beberapa halaman
+要保存的页码 | Page numbers to save | Nombor halaman untuk disimpan
+例如 1-3, 5 | For example 1-3, 5 | Contohnya 1-3, 5
+请写要保存的页码，例如 1-3, 5。这个文件有 {0} 页。 | Type the pages to save, for example 1-3, 5. This file has {0} page[s]. | Taip halaman untuk disimpan, contohnya 1-3, 5. Fail ini ada {0} halaman.
+正在检查还有没有个人资料 | Checking for personal details | Menyemak maklumat peribadi
+要保存的页里还看得到这些资料： | These details can still be seen on the pages you are saving: | Maklumat ini masih kelihatan pada halaman yang akan disimpan:
+把勾选的涂黑 | Redact the ticked ones | Hitamkan yang ditanda
+不涂黑，直接保存 | Save without redacting | Simpan tanpa menghitamkan
+{0} 等 {1} 个 | {0} and more, {1} in total | {0} dan lain-lain, {1} semuanya
+有 {0} 页是图片或扫描件，程序看不到上面的字，不能检查有没有个人资料。 | {0} page[s] could not be checked, because the content is an image or a scan. | {0} halaman tidak dapat disemak kerana isinya imej atau imbasan.
+先识别文字 | Read the text first | Baca teksnya dahulu
+没有自动找到个人资料。自动检查可能会漏，发给别人前请自己再看一遍。 | No personal details were found. The check can miss some, so look through the file before you share it. | Tiada maklumat peribadi dijumpai. Semakan ini mungkin terlepas pandang, jadi lihat semula sebelum berkongsi.
+自动检查可能会漏，发给别人前请自己再看一遍。 | The check can miss some, so look through the file before you share it. | Semakan ini mungkin terlepas pandang, jadi lihat semula sebelum berkongsi.
+文件名里也有“{0}”，别人收到文件就会看到。 | The file name also shows “{0}”. Anyone who gets the file will see it. | Nama fail juga menunjukkan “{0}”. Sesiapa yang menerima fail akan melihatnya.
+换一个文件名 | Use another file name | Guna nama fail lain
+涂黑了 {0} 处。请看一遍，再按“保存”。 | Marked {0} place[s]. Look them over, then press Save. | {0} tempat ditanda. Semak dahulu, kemudian tekan Simpan.
+姓名 | Name | Nama
+住址 | Address | Alamat
+信用卡名称 | Card name | Nama kad
 空白页 | Blank page | Halaman kosong
 全选 | Select all | Pilih semua
 取消全选 | Select none | Nyahpilih semua
@@ -240,8 +261,8 @@ PDF 编辑器 | PDF editor | Editor PDF
 填好表单 | fill in the form | isi borang
 加水印# | add a watermark | tambah tera air
 加页码 | add page numbers | tambah nombor halaman
-一共 {0} 页，会{1}。原来的文件不会改变。 | {0} page[s]. This will {1}. Your original file stays as it is. | {0} halaman. Ini akan {1}. Fail asal anda tidak berubah.
-一共 {0} 页。原来的文件不会改变。 | {0} page[s]. Your original file stays as it is. | {0} halaman. Fail asal anda tidak berubah.
+会保存 {0} 页，并{1}。原来的文件不会改变。 | {0} page[s]. This will {1}. Your original file stays as it is. | {0} halaman. Ini akan {1}. Fail asal anda tidak berubah.
+会保存 {0} 页。原来的文件不会改变。 | {0} page[s]. Your original file stays as it is. | {0} halaman. Fail asal anda tidak berubah.
 -已处理 | -edited | -diedit
 -选页 | -pages | -halaman
 密码至少 4 个字符，只能用英文、数字和符号，不能有逗号或空格。 | Use at least 4 letters, digits or symbols, with no commas or spaces. | Guna sekurang-kurangnya 4 huruf, angka atau simbol, tanpa koma atau ruang.
