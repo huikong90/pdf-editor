@@ -59,7 +59,7 @@ async function load(data, name, { demo = false, password = '', then } = {}) {
   const s = openSrc(data, name, password, p => load(data, name, { password: p, then })); if (!s) return;
   for (const o of S.src) o.doc.destroy();
   Object.assign(S, { src: [s], name, demo, items: [], form: {}, sel: 0, edit: 0, zoom: 1, cur: 0, dirty: false, pages: pagesOf(0, s.doc) });
-  draft = { id: Date.now(), files: 0, last: '' }; past = []; future = []; buttons(); nativeLines.clear(); ocr.clear(); pics.clear(); sizes.clear(); views.clear(); pick = new Set(); which = { mode: 'all', ids: new Set() }; plainName = false; hush.clear();
+  draft = { id: Date.now(), files: 0, last: '' }; past = []; future = []; buttons(); nativeLines.clear(); ocr.clear(); pics.clear(); sizes.clear(); views.clear(); pick = new Set(); which = { mode: 'all', ids: new Set() }; plainName = false; typedName = ''; hush.clear();
   wm.text = ''; wm.img = null; $('wmText').value = ''; makeTile(); $('wmMore').hidden = true; num.pos = ''; $('num-0').checked = true; $('numMore').hidden = true; wm.scope = 'all'; $('scope-a').checked = true; num.from = 1; $('numFrom').value = 1; wmLast = wmPart(); wmKey = ''; thumbCache.clear(); closeFind();
   $('name').textContent = name; $('findMsg').textContent = ''; $('find').value = ''; $('newPass').value = ''; $('organiser').hidden = true;
   view(false); $('toast').classList.remove('show'); rebuild(); $('scroller').scrollTop = $('scroller').scrollLeft = 0; setTool(task === 'pages' ? 'sel' : task); if (task === 'pages') organise(true); task = 'sel'; then?.();
@@ -603,7 +603,7 @@ document.querySelectorAll('[name=which]').forEach(r => r.onchange = () => { whic
 $('whichIn').oninput = () => { const l = pagesFrom($('whichIn').value); which.ids = new Set([...l ?? []].map(i => S.pages[i].id)); outline(); };
 function showWhich() { $('whichIn').value = pagesAs(S.pages.flatMap((p, i) => which.ids.has(p.id) ? [i] : [])); outline(); }
 /* what is still readable on the pages that will be saved */
-let autoName = '', seenRun = 0, seen = [], known = [];
+let autoName = '', typedName = '', seenRun = 0, seen = [], known = [];
 const KINDS = { name: '姓名', address: '住址', ic: '身份证号码', phone: '电话', email: '电邮', account: '账号和卡号', card: '信用卡名称' };
 async function look() {
   const run = ++seenRun, list = chosen(); seen = []; known = []; for (const b of ['seenBox', 'scanBox', 'nameBox']) $(b).hidden = true; $('run').textContent = T('保存'); $('run').className = 'go'; $('seenNote').textContent = list.length ? T('正在检查还有没有个人资料') : ''; if (!list.length) return;
@@ -621,13 +621,13 @@ function lookName() {                                     // the file name goes 
   const v = $('outName').value, flat = t => t.toLowerCase().replace(/[^a-z\d\u3400-\u9fff]/g, ''), hay = flat(v), t = [...known.filter(h => h.kind !== 'address').map(h => h.text), ...cuts().map(i => i.t ?? '')].find(t => flat(t).length >= (/[\u3400-\u9fff]/.test(t) ? 2 : 5) && hay.includes(flat(t))) ?? E.cardIn(v.replace(/[_-]+/g, ' '));
   $('nameText').textContent = T('文件名里也有“{0}”，别人收到文件就会看到。', t); $('nameBox').hidden = !t;
 }
-$('outName').oninput = lookName; $('nameFix').onclick = () => { plainName = true; $('outName').value = autoName = baseName(); lookName(); };
+$('outName').oninput = () => { typedName = $('outName').value; lookName(); }; $('nameFix').onclick = () => { plainName = true; typedName = ''; $('outName').value = autoName = baseName(); lookName(); };
 const baseName = () => (plainName ? T('文件') : S.name.replace(/\.pdf$/i, '')) + (which.mode === 'all' ? T('-已处理') : T('-选页'));
 $('seenMark').onclick = () => { const l = [...$('seenList').querySelectorAll(':checked')].flatMap(c => c.hits), n = addCuts(l.map(h => ({ pid: h.pid, r: h.r, text: h.text }))); $('outDlg').close(); if (!$('organiser').hidden) organise(false); setTool('cut'); show(Math.min(...l.map(h => no(h.pid)))); toast(T('涂黑了 {0} 处。请看一遍，再按“保存”。', n)); };
 $('scanRead').onclick = () => { const s = new Set(), l = chosen().filter(p => isScan(p) && !s.has(p.src + ':' + p.idx) && s.add(p.src + ':' + p.idx)); $('outDlg').close(); if (!$('organiser').hidden) organise(false); read(l); };
 function finish() {
   which.ids = new Set([...which.ids].filter(i => no(i) >= 0)); if (which.mode === 'some' && !which.ids.size) which.mode = 'all';
-  $('outName').value = autoName = ''; $('which').hidden = S.pages.length < 2; $('which-' + which.mode[0]).checked = true; $('outMsg').textContent = ''; $('dropRow').hidden = !S.src[0].password; showWhich(); pane('outSet'); $('outDlg').showModal(); $('run').focus({ focusVisible: false });
+  autoName = ''; $('outName').value = typedName; $('which').hidden = S.pages.length < 2; $('which-' + which.mode[0]).checked = true; $('outMsg').textContent = ''; $('dropRow').hidden = !S.src[0].password; showWhich(); pane('outSet'); $('outDlg').showModal(); $('run').focus({ focusVisible: false });
 }
 function outline() {                                      // the summary, again after every change of pages
   const list = chosen(), ids = new Set(list.map(p => p.id)), its = S.items.filter(i => ids.has(i.pid)), c = k => its.filter(k).length, bits = [];
