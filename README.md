@@ -1,6 +1,6 @@
 # PDF 编辑器
 
-在自己电脑上处理 PDF：改字、签名、真正删除敏感内容、合并、整理页面、填表格、扫描件文字识别、水印、压缩、加密码。界面有中文、English 和 Bahasa Melayu。**文件不会上传，程序不联网。**
+在自己电脑上处理 PDF：改字、签名、真正删除敏感内容、只保存需要的几页、合并、整理页面、填表格、扫描件文字识别、水印、压缩、加密码。界面有中文、English 和 Bahasa Melayu。**文件不会上传，程序不联网。**
 
 *An offline PDF editor for Windows: edit text, sign, redact, merge, fill forms, OCR. Nothing is uploaded.*
 
@@ -65,7 +65,7 @@ go build -trimpath -ldflags "-s -w -H windowsgui" -o PDF-Editor.exe .
 
 ## 限制
 
-涂黑后请自己再检查一遍文件。签名是图片签名，不是有数字证书的电子签名。改过的字使用相近字体。
+保存前会列出还看得到的姓名、住址、证件号码、账号和卡名，但自动检查会漏，也会认错；涂黑后请自己再检查一遍文件。签名是图片签名，不是有数字证书的电子签名。改过的字使用相近字体。
 
 ## 授权
 
