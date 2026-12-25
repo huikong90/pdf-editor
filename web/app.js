@@ -14,7 +14,7 @@ const wide = () => innerWidth > 700, DESK = location.hostname === '127.0.0.1' &&
  items: everything put on a page {id, kind, pid, r, ...}; kinds are listed in engine.js at build()
  form:  answers, keyed "src:page:field" */
 const S = { src: [], pages: [], cur: 0, items: [], form: {}, sel: 0, edit: 0, name: '', zoom: 1, demo: false, white: false, tool: 'sel', dirty: false };
-const wm = { text: '', img: null, pos: 'tile', size: 30, alpha: 18, angle: -30, color: '#111111', scope: 'all', at: 0, tile: null };
+const wm = { text: '', img: null, dx: 0, dy: 0, pos: 'tile', size: 30, alpha: 18, angle: -30, color: '#111111', scope: 'all', at: 0, tile: null };
 const num = { pos: '', fmt: 'n', from: 1 };
 const assets = [];                 // signatures {png, url, ratio}
 let nextId = 1, past = [], future = [], result = null, pick = new Set(), plainName = false;
@@ -22,7 +22,7 @@ let which = { mode: 'all', ids: new Set() };   // the pages to save: all, or som
 const nativeLines = new Map(), ocr = new Map();
 const cur = () => S.pages[S.cur], sel = () => S.items.find(i => i.id === S.sel), cuts = () => S.items.filter(i => i.kind === 'cut');
 const no = pid => S.pages.findIndex(p => p.id === pid);
-const wmPart = () => ({ text: wm.text, img: wm.img ? wmImgs.indexOf(wm.img) : -1, pos: wm.pos, size: wm.size, alpha: wm.alpha, angle: wm.angle, color: wm.color, scope: wm.scope, at: wm.at, num: { ...num } });
+const wmPart = () => ({ text: wm.text, img: wm.img ? wmImgs.indexOf(wm.img) : -1, pos: wm.pos, dx: wm.dx, dy: wm.dy, size: wm.size, alpha: wm.alpha, angle: wm.angle, color: wm.color, scope: wm.scope, at: wm.at, num: { ...num } });
 const wmImgs = []; let wmLast = null, wmKey = '';
 const state = (w = wmPart()) => JSON.stringify({ items: S.items, pages: S.pages, form: S.form, wm: w });
 const buttons = () => { $('undo').disabled = !past.length; $('redo').disabled = !future.length; };
@@ -52,7 +52,7 @@ $('trySample').onclick = async () => { task = 'sel'; if (await engine()) { load(
 const view = home => { $('home').hidden = !home; $('app').hidden = home; };
 async function boot() {
   const wasmBinary = await getFile('mupdf/mupdf-wasm.wasm', 10416688, v => { $('loadBar').value = v; $('loadText').textContent = T('正在准备 {0}%', Math.round(v * 100)); });
-  globalThis.$libmupdf_wasm_Module = { wasmBinary }; M = await import('./mupdf/mupdf.js'); $('loadBar').hidden = true; $('loadText').textContent = ''; isReady = true;
+  globalThis.$libmupdf_wasm_Module = { wasmBinary }; M = await import('./mupdf/mupdf.js'); try { myFonts = await D.fonts.all(); for (const f of myFonts) E.ownFont(f.id, f.id); showFonts(); } catch { /* no storage here */ } $('loadBar').hidden = true; $('loadText').textContent = ''; isReady = true;
 }
 async function engine() { if (!isReady) toast(T('正在准备，好了会自动打开。')); try { await ready; return true; } catch { toast(T('没有载入成功，请检查网络后重新打开。')); return false; } }
 async function load(data, name, { demo = false, password = '', then } = {}) {
@@ -60,7 +60,7 @@ async function load(data, name, { demo = false, password = '', then } = {}) {
   for (const o of S.src) o.doc.destroy();
   Object.assign(S, { src: [s], name, demo, items: [], form: {}, sel: 0, edit: 0, zoom: 1, cur: 0, dirty: false, pages: pagesOf(0, s.doc) });
   draft = { id: Date.now(), files: 0, last: '' }; past = []; future = []; buttons(); nativeLines.clear(); ocr.clear(); pics.clear(); sizes.clear(); views.clear(); pick = new Set(); which = { mode: 'all', ids: new Set() }; plainName = false; typedName = ''; hush.clear();
-  wm.text = ''; wm.img = null; $('wmText').value = ''; makeTile(); $('wmMore').hidden = true; num.pos = ''; $('num-0').checked = true; $('numMore').hidden = true; wm.scope = 'all'; $('scope-a').checked = true; num.from = 1; $('numFrom').value = 1; wmLast = wmPart(); wmKey = ''; thumbCache.clear(); closeFind();
+  wm.text = ''; wm.img = null; wm.dx = wm.dy = 0; $('wmText').value = ''; makeTile(); $('wmMore').hidden = true; num.pos = ''; $('num-0').checked = true; $('numMore').hidden = true; wm.scope = 'all'; $('scope-a').checked = true; num.from = 1; $('numFrom').value = 1; wmLast = wmPart(); wmKey = ''; thumbCache.clear(); closeFind();
   $('name').textContent = name; $('findMsg').textContent = ''; $('find').value = ''; $('newPass').value = ''; $('organiser').hidden = true;
   view(false); $('toast').classList.remove('show'); rebuild(); $('scroller').scrollTop = $('scroller').scrollLeft = 0; setTool(task === 'pages' ? 'sel' : task); if (task === 'pages') organise(true); task = 'sel'; then?.();
 }
@@ -170,7 +170,7 @@ const DRAWS = ['pen', 'hl', 'rect', 'line', 'arrow'], TAPS = ['retext', 'text', 
 const PATH = { m: p => `M${p[0]} ${p[1]}`, l: p => `L${p[0]} ${p[1]}`, q: (f, c, t) => `Q${c[0]} ${c[1]} ${t[0]} ${t[1]}` };
 const pics = new Map(); function textPic(i, z = 3) { z = Math.max(1, Math.min(8, z)); const k = JSON.stringify([z, i.text, i.size, i.font, i.bold, i.color, i.sx, i.cs, i.align]); if (!pics.has(k)) { if (pics.size > 300) pics.clear(); pics.set(k, i.text.trim() ? URL.createObjectURL(new Blob([E.textImage(M, i, z).png], { type: 'image/png' })) : ''); } return pics.get(k); }
 function place(node, r, k) { Object.assign(node.style, { left: r[0] * k + 'px', top: r[1] * k + 'px', width: (r[2] - r[0]) * k + 'px', height: (r[3] - r[1]) * k + 'px' }); }
-function draw() { const t = S.tool, m = t === 'cut' ? 'm-cut' : DRAWS.includes(t) ? 'm-draw' : TAPS.includes(t) ? 'm-tap' : 'm-sel'; $('pages').className = m + (S.white ? ' white' : ''); for (const v of views.values()) if (v.live) drawView(v); lists(); ctx(); }
+function draw() { const t = S.tool, m = t === 'cut' ? 'm-cut' : DRAWS.includes(t) ? 'm-draw' : TAPS.includes(t) ? 'm-tap' : t === 'mark' ? 'm-sel m-mark' : 'm-sel'; $('pages').className = m + (S.white ? ' white' : ''); for (const v of views.values()) if (v.live) drawView(v); lists(); ctx(); if (S.items.some(i => i.kind === 'txt' && E.fontsFor(i).length)) wantFonts(); }
 function drawView(v) {
   const k = v.k, list = itemsOn(v.p.id); drawForm(v); drawMarks(v); if (found.length) v.hits.replaceChildren(...found.flatMap((h, i) => { if (h.pid !== v.p.id) return []; const d = el('div', { className: i === foundAt ? 'now' : '' }); place(d, h.r, k); return [d]; }));
   v.patches.replaceChildren(...list.filter(i => i.cover).map(i => { const d = el('div'); d.style.background = i.bg; place(d, i.under, k); return d; }));
@@ -189,7 +189,7 @@ const numText = (i, n) => { const a = i + num.from, z = n + num.from - 1; return
 const numAt = (w, h, tw, th) => [num.pos === 'l' ? 36 : num.pos === 'r' ? w - 36 - tw : (w - tw) / 2, h - 18 - th];
 const drawWm = () => { for (const v of views.values()) if (v.live) drawMarks(v); };
 function drawMarks(v) {
-  const on = wm.tile && (wm.scope === 'all' || wm.at === v.p.id), k = v.k, out = (on ? places(...v.size) : []).map(q => { const i = el('img', { src: wm.tile.url, alt: '' }); Object.assign(i.style, { left: (q.x - q.w / 2) * k + 'px', top: (q.y - q.h / 2) * k + 'px', width: q.w * k + 'px', height: q.h * k + 'px', transform: `rotate(${q.a}deg)` }); return i; });
+  const on = wm.tile && (wm.scope === 'all' || wm.at === v.p.id), k = v.k, out = (on ? places(...v.size) : []).map(q => { const i = el('img', { src: wm.tile.url, alt: '', draggable: false, className: wm.pos === 'tile' ? 'wm' : 'wm one' }); Object.assign(i.style, { left: (q.x - q.w / 2) * k + 'px', top: (q.y - q.h / 2) * k + 'px', width: q.w * k + 'px', height: q.h * k + 'px', transform: `rotate(${q.a}deg)` }); return i; });
   if (num.pos) { const it = { text: numText(no(v.p.id), S.pages.length), size: 10, font: 'sans', bold: false, color: '#333333' }, l = E.layout(M, it), [x, y] = numAt(...v.size, l.w, l.h), i = el('img', { src: textPic(it, k * (devicePixelRatio || 1)), alt: '' }); place(i, [x, y, x + l.w, y + l.h], k); out.push(i); }
   v.marks.replaceChildren(...out);
 }
@@ -225,15 +225,51 @@ function reveal() { const i = sel(); if (!i) return; const v = viewOf(i.pid), s 
 const remove = id => { snap(); S.items = S.items.filter(i => i.id !== id); if (S.sel === id) S.sel = 0; if (S.edit === id) S.edit = 0; draw(); };
 const put = (i, v, before) => { snap(before); i.id = nextId++; i.pid ??= v.p.id; S.items.push(i); return i; };
 
+/* ---- fonts: files are fetched when a text first needs them ---- */
+const FONTLIST = [['常用字体', [['sans', 'Arial（中文是黑体）'], ['serif', 'Times New Roman（中文是宋体）'], ['mono', 'Courier New（等宽）'], ['carlito', 'Carlito（像 Calibri）'], ['gelasio', 'Gelasio（像 Georgia）'], ['opensans', 'Open Sans'], ['roboto', 'Roboto'], ['montserrat', 'Montserrat']]], ['中文字体', [['kai', '楷体'], ['brush', '毛笔字']]], ['手写英文', [['caveat', 'Caveat'], ['dancing', 'Dancing Script']]]];
+const FONTSIZE = { 'NotoSerifSC-Regular': 14807636, 'LXGWWenKaiTC-Regular': 13109228, 'MaShanZheng-Regular': 5857936 }, fontJobs = new Map(), fontBad = new Set(); let myFonts = [];
+function loadFont(name) {
+  if (!fontJobs.has(name)) fontJobs.set(name, (async () => {
+    const own = myFonts.find(f => f.id === name), big = FONTSIZE[name]; let last = -1;
+    const data = own ? own.data : await getFile(`fonts/${name}.ttf`, big ?? 7e5, v => { const p = Math.floor(v * 20) * 5; if (big && p !== last && p < 100) { last = p; toast(T('正在载入字体 {0}%', p)); } });
+    E.addFont(M, name, data); if (big) $('toast').classList.remove('show'); try { document.fonts.add(await new FontFace('pdfed ' + name, data.slice().buffer).load()); } catch { /* only the typing box looks different */ }
+  })().catch(e => { console.warn('font', name, e); fontJobs.delete(name); fontBad.add(name); toast(T('这个字体没有载入成功，先用黑体代替。')); }));
+  return fontJobs.get(name);
+}
+async function wantFonts(list = S.items) {                // gets what is missing, then sets those texts again
+  const need = list.filter(i => i.kind === 'txt' && E.fontsFor(i).some(n => !fontBad.has(n))); if (!need.length) return; await Promise.all([...new Set(need.flatMap(E.fontsFor))].filter(n => !fontBad.has(n)).map(loadFont));
+  pics.clear(); for (const i of need) if (S.items.includes(i)) relayout(i); if (list === S.items && S.pages.length) draw();
+}
+function fontName(data) {                                 // the name inside the file: Chinese if there is one
+  const v = new DataView(data.buffer, data.byteOffset, data.byteLength), at = v.getUint32(0) === 0x74746366 ? v.getUint32(12) : 0; let best = '', rank = 0;
+  for (let i = 0; i < v.getUint16(at + 4); i++) { const t = at + 12 + i * 16; if (v.getUint32(t) !== 0x6e616d65) continue; const o = v.getUint32(t + 8), s = o + v.getUint16(o + 4);
+    for (let j = 0; j < v.getUint16(o + 2); j++) { const r = o + 6 + j * 12, lang = v.getUint16(r + 4); if (v.getUint16(r) !== 3 || v.getUint16(r + 6) !== 4) continue; const k = lang === 0x804 ? 3 : lang === 0x409 ? 2 : 1; if (k > rank) { rank = k; best = ''; for (let q = 0; q < v.getUint16(r + 8); q += 2) best += String.fromCharCode(v.getUint16(s + v.getUint16(r + 10) + q)); } } }
+  return best.trim();
+}
+function showFonts() { $('myFonts').hidden = !myFonts.length; $('fontList').replaceChildren(...myFonts.map(f => { const x = el('button', { className: 'ic', ariaLabel: T('删除') }, icon('x')); x.onclick = async () => { if (S.items.some(i => i.font === f.id)) { toast(T('这个文件正在用这个字体，不能删除。')); return; } myFonts = myFonts.filter(o => o !== f); if (pen.font === f.id) pen.font = 'sans'; E.ownFont(f.id); ctxKey = ''; showFonts(); try { await D.fonts.remove(f.id); } catch { /* was not kept */ } }; return el('li', {}, el('span', { textContent: f.name }), x); })); }
+$('fontFile').onchange = async e => {
+  const list = [...e.target.files]; e.target.value = ''; let first = null, kept = true;
+  for (const f of list) try {
+    const data = new Uint8Array(await f.arrayBuffer()); let name = ''; try { name = fontName(data); } catch { /* use the file name */ } name ||= f.name.replace(/\.\w+$/, ''); const id = 'own ' + name.replace(/[^\w\u3400-\u9fff -]/g, ''), o = { id, name, data };
+    E.addFont(M, id, data); E.ownFont(id, id); fontBad.delete(id); myFonts = [...myFonts.filter(q => q.id !== id), o]; fontJobs.delete(id); loadFont(id); try { await D.fonts.put(o); } catch { kept = false; } first ??= id;
+  } catch (err) { console.warn(err); toast(T('“{0}”不是可以用的字体文件，请选 TTF、OTF 或 TTC。', f.name)); }
+  if (first) { showFonts(); ctxKey = ''; change({ font: first }); toast(kept ? T('加入了字体“{0}”，以后也可以选。', myFonts.find(f => f.id === first).name) : T('加入了字体“{0}”。这里不能保存字体，下次要重新加入。', myFonts.find(f => f.id === first).name)); }
+};
+function fontPick(value) {
+  const opt = ([v, t]) => el('option', { value: v, textContent: T(t) }), f = el('select', { className: 'font', ariaLabel: T('字体') }, ...[...FONTLIST, ...myFonts.length ? [['从电脑加入的字体', myFonts.map(o => [o.id, o.name])]] : []].map(([label, l]) => el('optgroup', { label: T(label) }, ...l.map(opt))), opt(['+', '从电脑加入字体…']));
+  f.value = value; f.onchange = () => { if (f.value === '+') { f.value = value; $('fontFile').click(); return; } const id = S.edit; change({ font: f.value }); if (id) viewOf(sel()?.pid)?.layer.querySelector('.editing textarea')?.focus({ preventScroll: true }); }; return f;
+}
+
 /* ---- typing right on the page ---- */
 const CSSFONT = { sans: 'Helvetica,Arial,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif', serif: '"Times New Roman",Times,"PingFang SC","Microsoft YaHei",serif', mono: '"Courier New",Courier,"PingFang SC","Microsoft YaHei",monospace' };
-function styleEdit(t, i, k) { const s = i.size * k, f = Math.max(16, s), z = s / f; Object.assign(t.style, { fontFamily: CSSFONT[i.font], fontSize: f + 'px', fontWeight: i.bold ? 700 : 400, color: i.color, letterSpacing: (i.cs ?? 0) + 'em', transform: `translateY(${-.046 * s}px) scale(${z * (i.sx ?? 1)},${z})`, width: Math.max((i.r[2] - i.r[0]) * k + s * 1.5, s * 3) / z / (i.sx ?? 1) + 'px', height: (i.r[3] - i.r[1]) * k / z + 'px' }); }
+const cssFont = i => { const n = E.fontFile(i.font, i.bold), css = CSSFONT[i.font]; return css ? (i.font === 'serif' ? css.replace('"PingFang SC"', '"pdfed NotoSerifSC-Regular","PingFang SC"') : css) : `"pdfed ${n}",${i.font === 'gelasio' ? '"pdfed NotoSerifSC-Regular",' : ''}${CSSFONT.sans}`; };
+function styleEdit(t, i, k) { const s = i.size * k, f = Math.max(16, s), z = s / f; Object.assign(t.style, { fontFamily: cssFont(i), fontSize: f + 'px', fontWeight: i.bold && !(/-Bold$/.test(E.fontFile(i.font, true)) && !CSSFONT[i.font]) ? 700 : 400, color: i.color, letterSpacing: (i.cs ?? 0) + 'em', transform: `translateY(${-.046 * s}px) scale(${z * (i.sx ?? 1)},${z})`, width: Math.max((i.r[2] - i.r[0]) * k + s * 1.5, s * 3) / z / (i.sx ?? 1) + 'px', height: (i.r[3] - i.r[1]) * k / z + 'px' }); }
 let editBefore = '';
 function startEdit(id, all, fresh) {
   endEdit(); const i = S.items.find(x => x.id === id); if (!i || i.kind !== 'txt') return; S.sel = id; S.tool = 'sel'; draw(); markTools(); const v = viewOf(i.pid), n = v.layer.querySelector(`[data-id="${id}"]`); if (!n) return;
   editBefore = fresh ? '' : state(); S.edit = id; n.className = 'it txt on editing'; const t = el('textarea', { value: i.text, spellcheck: false, ariaLabel: T('文字内容') }); n.replaceChildren(t); styleEdit(t, i, v.k);
-  t.oninput = () => { if (editBefore) { snap(editBefore); editBefore = ''; } i.text = t.value; relayout(i); place(n, i.r, v.k); styleEdit(t, i, v.k); placeCtx(); };
-  t.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); endEdit(); } }; t.onblur = () => setTimeout(() => { if (S.edit === id && document.activeElement !== t) endEdit(); }); t.focus({ preventScroll: true }); if (all) t.select(); else t.setSelectionRange(t.value.length, t.value.length); ctx();
+  t.oninput = () => { if (editBefore) { snap(editBefore); editBefore = ''; } i.text = t.value; relayout(i); if (E.fontsFor(i).length) wantFonts(); place(n, i.r, v.k); styleEdit(t, i, v.k); placeCtx(); };
+  t.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); endEdit(); } }; t.onblur = () => setTimeout(() => { if (S.edit === id && document.activeElement !== t && !document.activeElement?.closest('#ctx')) endEdit(); }); t.focus({ preventScroll: true }); if (all) t.select(); else t.setSelectionRange(t.value.length, t.value.length); ctx();
 }
 function endEdit() { const id = S.edit; if (!id) return; S.edit = 0; const i = S.items.find(x => x.id === id); viewOf(i?.pid)?.layer.querySelector('.editing')?.remove(); if (i && !i.text.trim() && !i.cover) { S.items = S.items.filter(x => x !== i); S.sel = 0; } draw(); }
 
@@ -256,7 +292,7 @@ function retext(v, x, y) {
   const q = E.pieceAt(lines(v.p), x, y);
   if (!q?.look) { toast(q || isScan(v.p) ? T('扫描件的字不能直接改。可以用“涂黑”选白色，再加文字。') : T('这里没有可以改的字，请点在字上面。')); return; }
   if (q.text.length > 2 && q.box[3] - q.box[1] > (q.box[2] - q.box[0]) * 1.5) { toast(T('直排的字不能直接改，请先旋转页面。')); return; }
-  const i = { kind: 'txt', text: q.text, size: Math.round(q.look.size * 10) / 10, font: q.look.mono ? 'mono' : q.look.serif ? 'serif' : 'sans', bold: q.look.bold, color: hex(q.look.color), a: 0, cover: q.r, under: q.box, bg: groundColor(v, q.box) }; const top = E.textTop(q.look.base, i.size); Object.assign(i, E.fitTo(M, i, q.box[2] - q.box[0])); i.align = E.anchorOf(lines(v.p), q, v.size[0]); i.r = [q.box[0], top, q.box[2], top]; relayout(i);
+  const i = { kind: 'txt', text: q.text, size: Math.round(q.look.size * 10) / 10, font: q.look.font ?? (q.look.mono ? 'mono' : q.look.serif ? 'serif' : 'sans'), bold: q.look.bold, color: hex(q.look.color), a: 0, cover: q.r, under: q.box, bg: groundColor(v, q.box) }; if (E.fontsFor(i).some(n => !fontBad.has(n))) { wantFonts([i]).then(() => { if (S.tool === 'retext' || S.tool === 'sel') retext(v, x, y); }); return; } const top = E.textTop(q.look.base, i.size); Object.assign(i, E.fitTo(M, i, q.box[2] - q.box[0])); i.align = E.anchorOf(lines(v.p), q, v.size[0]); i.r = [q.box[0], top, q.box[2], top]; relayout(i);
   put(i, v); startEdit(i.id, true, true);
 }
 function highlight(v, r, tap) {
@@ -282,13 +318,14 @@ function addCuts(list, select) {
 }
 
 /* ---- pointer: draw, move, resize ---- */
-let act = null; function dropAct() { if (!act) return; act.ghost?.remove(); if (act.item) act.item.r = act.r0; act = null; draw(); }
+let act = null; function dropAct() { if (!act) return; act.ghost?.remove(); if (act.wm) { [wm.dx, wm.dy] = act.wm; act = null; drawWm(); return; } if (act.item) act.item.r = act.r0; act = null; draw(); }
 {
   const L = $('pages'), cl = (v, hi) => Math.max(0, Math.min(hi, v)), pt = (e, v) => { const b = v.el.getBoundingClientRect(); return [(e.clientX - b.left) / v.k, (e.clientY - b.top) / v.k]; };
   L.addEventListener('pointerdown', e => {
     if (e.button || act || e.target.closest('.forms>*,textarea')) return; if (S.edit) { endEdit(); if (S.tool === 'sel' && !e.target.closest('[data-id]')) { S.sel = 0; draw(); return; } }
     const page = e.target.closest('.page'); if (!page) { if (S.sel) { S.sel = 0; draw(); } return; } const v = viewOf(+page.dataset.pid), box = e.target.closest('[data-id]'), [x, y] = pt(e, v);
-    if (box) { const item = S.items.find(i => i.id === +box.dataset.id); if (!item) return; const again = S.sel === item.id; if (!again && e.pointerType === 'touch' && S.tool === 'sel') { act = { v, tap: true, pickId: item.id, x, y }; return; }   // a finger on something not chosen yet scrolls the page
+    if (!box && S.tool === 'mark' && e.target.classList.contains('wm')) act = { v, x, y, wm: [wm.dx, wm.dy] };
+    else if (box) { const item = S.items.find(i => i.id === +box.dataset.id); if (!item) return; const again = S.sel === item.id; if (!again && e.pointerType === 'touch' && S.tool === 'sel') { act = { v, tap: true, pickId: item.id, x, y }; return; }   // a finger on something not chosen yet scrolls the page
       if (!again) { S.sel = item.id; draw(); } act = { v, item, again, r0: [...item.r], x, y, size: e.target.classList.contains('grip'), before: state() }; }
     else {
       if (S.sel) { S.sel = 0; draw(); } const t = S.tool;
@@ -301,6 +338,7 @@ let act = null; function dropAct() { if (!act) return; act.ghost?.remove(); if (
   L.addEventListener('pointermove', e => {
     if (!act || act.tap) return; const v = act.v, k = v.k, [x, y] = pt(e, v), [W, H] = v.size;
     if (!act.moved && Math.hypot(x - act.x, y - act.y) * k < 4) return; act.moved = true;
+    if (act.wm) { const q = places(W, H, true); wm.dx = act.wm[0] + (x - act.x) / W; wm.dy = act.wm[1] + (y - act.y) / H; if (wm.pos !== 'tile') { wm.dx = Math.max(-q[0].x / W, Math.min(1 - q[0].x / W, wm.dx)); wm.dy = Math.max(-q[0].y / H, Math.min(1 - q[0].y / H, wm.dy)); } drawWm(); return; }
     if (act.ghost) {
       if (!act.ghost.parentNode) v.layer.append(act.ghost);
       if (act.free) { if (S.tool === 'pen') for (const q of e.getCoalescedEvents?.() ?? [e]) act.pts.push(pt(q, v)); else { let to = [x, y]; if (e.shiftKey && S.tool !== 'rect') to = Math.abs(x - act.x) > Math.abs(y - act.y) ? [x, act.y] : [act.x, y]; act.pts = [[act.x, act.y], to]; } const s = S.tool === 'pen' ? [act.pts] : shape(S.tool, ...act.pts); act.ghost.firstChild.setAttribute('d', s.map(q => q.map((p, i) => (i ? 'L' : 'M') + p[0] * k + ' ' + p[1] * k).join('')).join('')); return; }
@@ -314,7 +352,7 @@ let act = null; function dropAct() { if (!act) return; act.ghost?.remove(); if (
     const node = v.layer.querySelector(`[data-id="${i.id}"]`); if (node) place(node, i.r, k); placeCtx();
   });
   const end = e => {
-    const a = act; if (!a) return; if (e.type === 'pointercancel') { dropAct(); return; } act = null; a.ghost?.remove(); const v = a.v;
+    const a = act; if (!a) return; if (e.type === 'pointercancel') { dropAct(); return; } act = null; a.ghost?.remove(); const v = a.v; if (a.wm) { if (a.moved) wmChanged(false); return; }
     if (a.item) { const i = a.item; if (a.moved) { if (i.kind === 'txt' && a.size) { i.size = Math.max(4, Math.min(200, Math.round(i.size * (i.r[2] - i.r[0]) / (a.r0[2] - a.r0[0]) * 2) / 2)); relayout(i); } snap(a.before); if (i.kind === 'cut') i.t = label(i); draw(); } else if (a.again && i.kind === 'txt' && S.tool === 'sel') startEdit(i.id); return; }
     if (a.tap) { const [x, y] = pt(e, v); if (a.pickId) { if (Math.hypot(x - a.x, y - a.y) * v.k < 10) { S.sel = a.pickId; draw(); } return; } if (Math.hypot(x - a.x, y - a.y) * v.k < 10 && TAPS.includes(S.tool)) tapTool(v, x, y); return; }
     if (a.free) { if (!a.moved && S.tool !== 'pen') return; const s = S.tool === 'pen' ? [a.pts] : shape(S.tool, ...a.pts), i = put(inkItem(s, { arrow: S.tool === 'arrow', smooth: S.tool === 'pen' }), v); if (S.tool !== 'pen') { setTool('sel'); S.sel = i.id; } draw(); return; }
@@ -361,7 +399,7 @@ function ctx() {
     if (!i && isShape(t)) out.push(...SHAPES.map(([id, n]) => b(id, n, () => setTool(id), id === t)), bar());
     if (kind === 'tap' && HINTS[t] && !isShape(t)) out.push(el('span', { className: 'say', textContent: HINTS[t] }));
     if (kind === 'cutting') { const f = el('button', { textContent: T('查找和清单'), onclick: () => card($('card').hidden ? 'cut' : null) }); out.push(el('span', { className: 'say', textContent: T('拖出一个框，或点一个字') }), f); }
-    if (kind === 'txt' || t === 'text' && !i) { const f = el('select', { ariaLabel: T('字体') }, ...[['sans', T('黑体')], ['serif', T('宋体')], ['mono', T('等宽')]].map(([value, textContent]) => el('option', { value, textContent }))); f.value = v.font; f.onchange = () => change({ font: f.value }); const step = d => change({ size: Math.max(4, Math.min(200, Math.round(v.size + d * (v.size >= 24 ? 2 : 1)))) }); out.push(b('minus', T('缩小字'), () => step(-1)), el('span', { className: 'v', textContent: Math.round(v.size * 10) / 10 }), b('plus', T('放大字'), () => step(1)), b(el('b', { textContent: 'B' }), T('粗体'), () => change({ bold: !v.bold }), !!v.bold), f, bar()); }
+    if (kind === 'txt' || t === 'text' && !i) { const f = fontPick(v.font); const step = d => change({ size: Math.max(4, Math.min(200, Math.round(v.size + d * (v.size >= 24 ? 2 : 1)))) }); out.push(b('minus', T('缩小字'), () => step(-1)), el('span', { className: 'v', textContent: Math.round(v.size * 10) / 10 }), b('plus', T('放大字'), () => step(1)), b(el('b', { textContent: 'B' }), T('粗体'), () => change({ bold: !v.bold }), !!v.bold), f, bar()); }
     if (kind === 'ink') out.push(b('minus', T('细一点'), () => change({ w: Math.max(.5, v.w - .5) })), el('span', { className: 'v', textContent: v.w }), b('plus', T('粗一点'), () => change({ w: Math.min(20, v.w + .5) })), bar());
     if (kind === 'hl') out.push(...[['', 'hl', '荧光笔'], ['u', 'under', '下划线'], ['s', 'strike', '删除线']].map(([m, ic, n]) => b(ic, n, () => { if (!i) pen.m = m; change({ m, color: m ? pen.mark : pen.hl }); }, (v.m ?? '') === m)), bar(), inks(v.m ? COLORS : LIGHTS)); else if (['txt', 'ink'].includes(kind) || kind === 'tap' && t !== 'retext') out.push(inks(COLORS));
     if (kind === 'sig') out.push(el('button', { textContent: T('放到每一页'), onclick: sigAll }));
@@ -557,30 +595,32 @@ function makeTile() {
   wm.tile = c ? { c, url: c.toDataURL('image/png'), ratio: c.width / c.height } : null;
 }
 // Where the watermark goes on a page of W x H points. Used for the preview and for the saved file.
-function places(W, H) {
-  const k = wm.tile.ratio; let h = wm.size * (wm.img ? 2.2 : 1.33), w = h * k;
+// home = true: where it goes before anyone dragged it. A drag is kept as a part of the page, so it fits pages of any size.
+function places(W, H, home) {
+  const k = wm.tile.ratio, ox = home ? 0 : wm.dx * W, oy = home ? 0 : wm.dy * H; let h = wm.size * (wm.img ? 2.2 : 1.33), w = h * k;
   const shrink = max => { if (w > max) { h *= max / w; w = max; } };
-  if (wm.pos === 'bottom') { shrink(W * .9); return [{ x: W / 2, y: H - h / 2 - 14, w, h, a: 0 }]; }
+  if (wm.pos === 'bottom') { shrink(W * .9); return [{ x: W / 2 + ox, y: H - h / 2 - 14 + oy, w, h, a: 0 }]; }
   const t = wm.angle * Math.PI / 180, c = Math.cos(t), s = Math.sin(t);
-  if (wm.pos === 'center') { h *= 2; w *= 2; const m = Math.min(1, W * .96 / (w * Math.abs(c) + h * Math.abs(s)), H * .96 / (w * Math.abs(s) + h * Math.abs(c))); return [{ x: W / 2, y: H / 2, w: w * m, h: h * m, a: wm.angle }]; }
-  shrink(Math.hypot(W, H) * .8); const gx = w + Math.max(36, h * 1.2), gy = h * 3.2, R = Math.hypot(W, H) / 2, out = [];
+  if (wm.pos === 'center') { h *= 2; w *= 2; const m = Math.min(1, W * .96 / (w * Math.abs(c) + h * Math.abs(s)), H * .96 / (w * Math.abs(s) + h * Math.abs(c))); return [{ x: W / 2 + ox, y: H / 2 + oy, w: w * m, h: h * m, a: wm.angle }]; }
+  shrink(Math.hypot(W, H) * .8); const gx = w + Math.max(36, h * 1.2), gy = h * 3.2, R = Math.hypot(W, H) / 2 + Math.hypot(ox, oy), out = [];
   const ny = Math.ceil(R / gy), nx = Math.ceil(R / gx) + 1;
-  for (let j = -ny; j <= ny; j++) for (let i = -nx; i <= nx; i++) { const u = (i + (j & 1 ? .5 : 0)) * gx, v = j * gy, x = W / 2 + u * c - v * s, y = H / 2 + u * s + v * c, ex = (w * Math.abs(c) + h * Math.abs(s)) / 2, ey = (w * Math.abs(s) + h * Math.abs(c)) / 2; if (x > -ex && x < W + ex && y > -ey && y < H + ey) out.push({ x, y, w, h, a: wm.angle }); }
+  for (let j = -ny; j <= ny; j++) for (let i = -nx; i <= nx; i++) { const u = (i + (j & 1 ? .5 : 0)) * gx, v = j * gy, x = W / 2 + ox + u * c - v * s, y = H / 2 + oy + u * s + v * c, ex = (w * Math.abs(c) + h * Math.abs(s)) / 2, ey = (w * Math.abs(s) + h * Math.abs(c)) / 2; if (x > -ex && x < W + ex && y > -ey && y < H + ey) out.push({ x, y, w, h, a: wm.angle }); }
   return out;
 }
 function wmBack(w) {
   const { img, num: q, ...rest } = w; Object.assign(wm, rest, { img: wmImgs[img] ?? null }); Object.assign(num, q); $('wmText').value = wm.text; $('wmSize').value = wm.size; $('wmAlpha').value = wm.alpha; $('wmAngle').value = wm.angle; $('pos-' + wm.pos[0]).checked = true; $(wm.scope === 'all' ? 'scope-a' : 'scope-1').checked = true; $('num-' + (num.pos || '0')).checked = true; $('numFmt').value = num.fmt; $('numFrom').value = num.from; $('numMore').hidden = !num.pos;
-  makeTile(); $('wmMore').hidden = !(wm.img || wm.text.trim()); $('wmAngle').disabled = wm.pos === 'bottom'; wmLast = wmPart(); wmInk();
+  makeTile(); $('wmMore').hidden = !(wm.img || wm.text.trim()); $('wmAngle').disabled = wm.pos === 'bottom'; wmLast = wmPart(); wmInk(); $('wmHome').hidden = !(wm.dx || wm.dy);
 }
 // One undo step per control, however long someone types or drags.
 function wmStep(key) { if (S.pages.length && wmLast && wmKey !== key) snap(state(wmLast), key); wmLast = wmPart(); }
-const wmChanged = (remake = true, key = 'wm' + Math.random()) => { if (wm.img && !wmImgs.includes(wm.img)) wmImgs.push(wm.img); wmStep(key); S.dirty = true; $('wmMore').hidden = !(wm.img || wm.text.trim()); if (remake) makeTile(); if (S.pages.length) drawWm(); const { pos, size, alpha, angle, color } = wm; store.set('wm', { pos, size, alpha, angle, color }); $('wmAngle').disabled = wm.pos === 'bottom'; };
+const wmChanged = (remake = true, key = 'wm' + Math.random()) => { if (wm.img && !wmImgs.includes(wm.img)) wmImgs.push(wm.img); wmStep(key); S.dirty = true; $('wmMore').hidden = !(wm.img || wm.text.trim()); if (remake) makeTile(); if (S.pages.length) drawWm(); const { pos, size, alpha, angle, color } = wm; store.set('wm', { pos, size, alpha, angle, color }); $('wmAngle').disabled = wm.pos === 'bottom'; $('wmHome').hidden = !(wm.dx || wm.dy); };
 $('wmText').oninput = e => { wm.text = e.target.value; wm.img = null; wmChanged(true, 'wmText'); };
 $('wmPresets').append(...['仅供申请贷款使用', '副本 COPY', '机密', '草稿'].map(t => { const b = el('button', { textContent: t }); b.onclick = () => { $('wmText').value = wm.text = b.textContent; wm.img = null; wmChanged(); }; return b; }));
 $('wmClear').onclick = () => { wm.text = $('wmText').value = ''; wm.img = null; wmChanged(); };
 $('wmFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { wm.img = await fileImage(f, 1200); wm.text = $('wmText').value = ''; wmChanged(); } catch { toast(T('这张图片打不开，请用 JPG 或 PNG。')); } };
 for (const [id, k] of [['wmSize', 'size'], ['wmAlpha', 'alpha'], ['wmAngle', 'angle']]) $(id).oninput = e => { wm[k] = +e.target.value; wmChanged(k === 'alpha', id); };
-document.querySelectorAll('[name=pos]').forEach(r => r.onchange = () => { wm.pos = r.value; wmChanged(false); });
+document.querySelectorAll('[name=pos]').forEach(r => r.onchange = () => { wm.pos = r.value; wm.dx = wm.dy = 0; wmChanged(false); });
+$('wmHome').onclick = () => { wm.dx = wm.dy = 0; wmChanged(false); };
 document.querySelectorAll('[name=scope]').forEach(r => r.onchange = () => { wm.scope = r.value; wm.at = cur().id; wmChanged(false); });
 { const o = store.get('wm'); if (o) { for (const k of ['size', 'alpha', 'angle']) if (Number.isFinite(o[k])) wm[k] = o[k]; if (['tile', 'center', 'bottom'].includes(o.pos)) wm.pos = o.pos; if (/^#[0-9a-f]{6}$/.test(o.color)) wm.color = o.color; } $('wmSize').value = wm.size; $('wmAlpha').value = wm.alpha; $('wmAngle').value = wm.angle; $('pos-' + wm.pos[0]).checked = true; $('wmAngle').disabled = wm.pos === 'bottom'; }
 const wmInk = inkRow($('wmInks'), [['#111111', '黑色'], ['#c00024', '红色'], ['#12309b', '蓝色'], ['#777777', '灰色']], () => wm.color, c => { wm.color = c; wmChanged(); });
@@ -640,6 +680,7 @@ $('run').onclick = async () => {
   const fmt = val('fmt'), pw = fmt === 'pdf' ? $('newPass').value : ''; if (pw && !/^[\x21-\x2b\x2d-\x7e]{4,60}$/.test(pw)) { $('pdfOpts').open = true; $('outMsg').textContent = T('密码至少 4 个字符，只能用英文、数字和符号，不能有逗号或空格。'); return; }
   pane('outRun'); const say = (t, v, n) => { $('runText').textContent = T(t, n); if (v != null) $('runBar').value = v; }; say(T('正在开始'), 0); result = null; await wait(30);
   try {
+    await wantFonts();
     const list = chosen(), at = new Map(list.map((p, i) => [p.id, i])), items = S.items.filter(i => at.has(i.pid)).map(i => ({ ...i, p: at.get(i.pid), png: i.kind === 'sig' ? assets[i.img].png : undefined })), form = S.src.map(() => ({})), read = {};
     for (const [k, v] of Object.entries(S.form)) { const [s, p, i] = k.split(':'); form[s][p + ':' + i] = v; } list.forEach((p, i) => { const o = ocr.get(`${p.src}:${p.idx}`); if (o) read[i] = E.turnLines(o.lines, (p.rot - o.rot + 360) % 360, o.w, o.h); });
     const job = { sources: S.src.map((s, i) => ({ data: s.data, password: s.password, form: form[i] })), pages: list, items, white: S.white, ocr: read, flatten: fmt === 'pdf' && $('flat').checked, shrink: fmt === 'pdf' ? +val('shr') : 0, newPassword: pw, dropPassword: !pw && !!S.src[0].password && (fmt !== 'pdf' || $('dropPass').checked),

@@ -19,6 +19,9 @@ const FILES = [
   ['ocr/eng.txt', '@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz', base64OfUnzipped], ['ocr/chi_sim.txt', '@tesseract.js-data/chi_sim/4.0.0_best_int/chi_sim.traineddata.gz', base64OfUnzipped],
   ['fonts/figtree.woff2', '@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2', same], ['fonts/LICENSE.txt', '@fontsource-variable/figtree/LICENSE', same]
 ];
+for (const [pkgName, name, bold] of [['noto-serif-sc', 'NotoSerifSC'], ['lxgw-wenkai-tc', 'LXGWWenKaiTC'], ['ma-shan-zheng', 'MaShanZheng'], ['carlito', 'Carlito', 1], ['roboto', 'Roboto', 1], ['open-sans', 'OpenSans', 1], ['montserrat', 'Montserrat', 1], ['gelasio', 'Gelasio', 1], ['caveat', 'Caveat', 1], ['dancing-script', 'DancingScript', 1]]) {
+  const from = '@expo-google-fonts/' + pkgName; FILES.push([`fonts/${name}-Regular.ttf`, `${from}/400Regular/${name}_400Regular.ttf`, same], [`fonts/LICENSE-${name}.txt`, `${from}/LICENSE_FONT`, same]); if (bold) FILES.push([`fonts/${name}-Bold.ttf`, `${from}/700Bold/${name}_700Bold.ttf`, same]);
+}
 const OURS = ['app.js', 'draft.js', 'engine.js', 'i18n.js', 'index.html', 'style.css'];
 let bad = 0; const say = (ok, t) => { console.log((ok ? 'ok    ' : 'WRONG ') + t); if (!ok) bad++; };
 

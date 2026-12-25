@@ -67,6 +67,8 @@ go build -trimpath -ldflags "-s -w -H windowsgui" -o PDF-Editor.exe .
 
 保存前会列出还看得到的姓名、住址、证件号码、账号和卡名，但自动检查会漏，也会认错；涂黑后请自己再检查一遍文件。签名是图片签名，不是有数字证书的电子签名。改过的字使用相近字体。
 
+更新记录和各版本的进度见 [CHANGELOG.md](CHANGELOG.md)。
+
 ## 授权
 
 [AGPL-3.0-or-later](LICENSE)。用到的开源组件见 [THIRD-PARTY.md](THIRD-PARTY.md)。程序由 Claude（AI）协助编写。

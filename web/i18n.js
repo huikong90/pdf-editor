@@ -144,9 +144,26 @@ PDF 编辑器 | PDF editor | Editor PDF
 拖出一个框，或点一个字 | Drag a box or click a word | Seret kotak atau klik perkataan
 查找和清单 | Find and list | Cari dan senarai
 字体 | Font | Fon
-黑体 | Sans | Sans
-宋体 | Serif | Serif
-等宽 | Mono | Mono
+常用字体 | Common | Biasa
+中文字体 | Chinese | Cina
+手写英文 | Handwriting | Tulisan tangan
+Arial（中文是黑体） | Arial | Arial
+Times New Roman（中文是宋体） | Times New Roman | Times New Roman
+Courier New（等宽） | Courier New | Courier New
+Carlito（像 Calibri） | Carlito (like Calibri) | Carlito (seperti Calibri)
+Gelasio（像 Georgia） | Gelasio (like Georgia) | Gelasio (seperti Georgia)
+楷体 | Kai (楷体) | Kai (楷体)
+毛笔字 | Brush (毛笔字) | Berus (毛笔字)
+从电脑加入字体… | Add a font from this computer… | Tambah fon dari komputer…
+从电脑加入的字体 | Added from this computer | Ditambah dari komputer
+正在载入字体 {0}% | Loading the font {0}% | Memuatkan fon {0}%
+这个字体没有载入成功，先用黑体代替。 | This font did not load, so a plain one is used for now. | Fon ini gagal dimuat, jadi fon biasa digunakan buat sementara.
+这个文件正在用这个字体，不能删除。 | This file is using the font, so it can't be removed. | Fail ini sedang menggunakan fon tersebut, jadi ia tidak boleh dipadam.
+“{0}”不是可以用的字体文件，请选 TTF、OTF 或 TTC。 | “{0}” is not a usable font file. Choose a TTF, OTF or TTC. | “{0}” bukan fail fon yang boleh digunakan. Pilih TTF, OTF atau TTC.
+加入了字体“{0}”，以后也可以选。 | Added “{0}”. It stays in the list. | “{0}” ditambah dan kekal dalam senarai.
+加入了字体“{0}”。这里不能保存字体，下次要重新加入。 | Added “{0}”. It can't be kept here, so add it again next time. | “{0}” ditambah. Ia tidak dapat disimpan di sini, jadi tambah semula lain kali.
+可以直接在页面上拖动水印。 | Drag the watermark on the page to move it. | Seret tera air pada halaman untuk mengalihkannya.
+放回原位 | Put it back | Kembalikan
 缩小字 | Smaller text | Kecilkan teks
 放大字 | Larger text | Besarkan teks
 粗体 | Bold | Tebal
