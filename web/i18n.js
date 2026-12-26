@@ -130,6 +130,22 @@ PDF 编辑器 | PDF editor | Editor PDF
 水印 | Watermark | Tera air
 页面 | Pages | Halaman
 方框 | Box | Kotak
+圆角方框 | Rounded box | Kotak bucu bulat
+圆形 | Circle | Bulatan
+三角形 | Triangle | Segi tiga
+菱形 | Diamond | Berlian
+六边形 | Hexagon | Heksagon
+五角星 | Star | Bintang
+对话框 | Speech bubble | Buih dialog
+双向箭头 | Double arrow | Anak panah dua hala
+大箭头 | Block arrow | Anak panah besar
+填满颜色 | Fill | Isi warna
+填满只是盖住，下面的字还在文件里。要删除资料，请用“涂黑”。 | A filled shape only covers. The words below stay in the file; use Redact to remove them. | Bentuk berisi hanya menutup. Teks di bawahnya masih ada; guna Hitamkan untuk memadamnya.
+斜体 | Italic | Condong
+线条 | Lines | Garisan
+没有 | None | Tiada
+上下两条线 | Above and below | Atas dan bawah
+外框 | Frame | Bingkai
 箭头 | Arrow | Anak panah
 直线 | Line | Garis
 打勾 | Tick | Tanda betul

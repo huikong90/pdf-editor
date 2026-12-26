@@ -132,3 +132,5 @@ body.over #stage::after{content:attr(data-over);position:absolute;inset:12px;bor
 #ctx select.font{max-width:168px}#fontList li{display:flex;align-items:center;border-top:1px solid var(--line)}#fontList span{flex:1;overflow-wrap:anywhere}
 #outSet>.end{position:sticky;bottom:-24px;margin:16px -24px -24px;padding:12px 24px 20px;background:var(--bg);border-top:1px solid var(--line);z-index:1}#cutList b{flex:none}
 @media(max-width:700px){#ctx select.font{max-width:104px}#ctx .say{font-size:14px;padding:0 6px}}
+#ctx em{font-family:Georgia,serif;font-weight:600}#ctx .shapes{display:flex;flex-wrap:wrap;max-width:100%}#ctx.many{flex-wrap:wrap;justify-content:center}
+@media(max-width:700px){#ctx.many{border-radius:14px}}

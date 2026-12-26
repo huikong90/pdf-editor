@@ -72,3 +72,10 @@ test('every font in the list is written into the file and can be read back', asy
   const names = raw(out); for (const n of ['NotoSerifSC', 'LXGWWenKaiTC', 'MaShanZheng', 'Carlito-Bold']) assert.match(names, new RegExp(n));
 });
 test('a font added from a computer works, a broken file does not', () => { E.addFont(M, 'own x', file('Caveat-Regular')); E.ownFont('own x', 'own x'); assert.equal(E.fontFile('own x', true), 'own x'); assert.deepEqual(E.fontsFor({ font: 'own x', text: 'a' }), []); E.ownFont('own x'); assert.equal(E.fontFile('own x'), 'Helvetica'); assert.throws(() => E.addFont(M, 'bad', new Uint8Array([1, 2, 3]))); });
+
+test('underlined, struck and slanted text stays text, and shapes can be filled', async () => {
+  const sq = { p: 0, kind: 'ink', r: [300, 300, 400, 400], s: [[[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]]], w: 2, color: '#ff0000', closed: true }, blank = E.blankPdf(M, 595, 842);
+  const look = async items => { const { out } = await save(blank, { items }), pg = E.openDoc(M, out).loadPage(0), { w, data } = E.render(M, pg, 1); return { words: text(out), at: (x, y) => [...data.slice((y * w + x) * 4, (y * w + x) * 4 + 3)] }; };
+  const plain = await look([note(0, 50, 50, 'HHHH', { size: 40 }), sq]), full = await look([note(0, 50, 50, 'HHHH', { size: 40, ul: true, st: true, ital: true }), { ...sq, fill: true }]);
+  assert.match(full.words, /HHHH/); const y = Math.round(50 + 40 * (.95 + .14)); assert.deepEqual(plain.at(100, y), [255, 255, 255]); assert.ok(full.at(100, y)[0] < 80); assert.deepEqual(plain.at(350, 350), [255, 255, 255]); assert.deepEqual(full.at(350, 350), [255, 0, 0]);
+});
