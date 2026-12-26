@@ -7,7 +7,7 @@
   "description": "Offline PDF editor. These packages are only used to check the files in web/ and to run the tests.",
   "scripts": {
     "verify": "node scripts/verify.mjs",
-    "test": "node --test tests/engine.test.mjs"
+    "test": "node --test tests/engine.test.mjs", "test:app": "node --test tests/app.test.mjs"
   },
   "devDependencies": {
     "@expo-google-fonts/carlito": "0.4.1",

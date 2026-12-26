@@ -12,13 +12,13 @@
 ## 2. 拿测试版（还没公开）
 
 1. 打开 [Actions → Check and build](../../actions/workflows/build.yml)，点 `main` 最新一次打勾的执行。
-2. 在最下面的 Artifacts 下载 `PDF-Editor`，解压后就是 exe。
+2. 在最下面的 Artifacts 下载 `PDF-Editor`，解压后就是 exe。测试版没有来源证明，第 6 步的 `gh attestation verify` 只适用于正式版。
 
 ## 3. GitHub 自动做的测试
 
 以下要全部打勾：
 
-- [ ] **Fingerprints and redaction tests**：引擎和字体文件跟官方版本一致，代码里没有外部网址；涂黑的内容真的从文件里消失；字体、密码、选页等测试通过。
+- [ ] **Fingerprints and redaction tests**：引擎和字体文件跟官方版本一致，代码里没有外部网址；涂黑的内容真的从文件里消失；字体、密码、选页等测试通过；用这个程序实际做一次文字识别，没有请求外部网址；保存后暂存真的清除。
 - [ ] **Build the exe and watch its connections**：exe 能打开窗口，运行时没有连接其他电脑。
 - [ ] **CodeQL**：代码安全扫描没有新警告。
 

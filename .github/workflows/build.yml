@@ -24,6 +24,8 @@ jobs:
       - name: Blacked-out text is really gone
         run: npm test
       - run: go vet ./... && go test ./...
+      - name: Read a scan in the real program, and ask no outside address
+        run: npm run test:app
 
   build:
     name: Build the exe and watch its connections

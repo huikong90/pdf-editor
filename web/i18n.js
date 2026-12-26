@@ -228,7 +228,7 @@ Gelasio（像 Georgia） | Gelasio (like Georgia) | Gelasio (seperti Georgia)
 设置 | Settings | Tetapan
 继续上次的修改 | Continue where you left off | Sambung kerja yang lalu
 自动暂存还没保存的修改 | Keep unsaved changes automatically | Simpan sementara perubahan secara automatik
-文件会留在这台设备的浏览器里，刷新或意外关闭后可以继续。保存后就清除，最多留 7 天。和别人共用电脑时请关掉。有密码的文件不会暂存。 | The file stays in this device's browser, so you can continue after a refresh or a crash. It is cleared once you save, or after 7 days. Turn this off on a shared computer. Files with a password are not kept. | Fail kekal dalam pelayar peranti ini supaya anda boleh menyambung selepas muat semula atau tertutup. Ia dipadam selepas disimpan, atau selepas 7 hari. Matikan jika berkongsi komputer. Fail berkata laluan tidak disimpan sementara.
+文件会留在这台设备的浏览器里，刷新或意外关闭后可以继续。里面包括涂黑前的原件。保存后就清除；没有保存的最多留 7 天，过期的会在下次打开时清除。和别人共用电脑时请关掉。有密码的文件不会暂存。 | The file stays in this device's browser, so you can continue after a refresh or a crash. This includes the original, before anything is redacted. It is cleared once you save. Unsaved work is kept for 7 days at most and cleared the next time you open this. Turn this off on a shared computer. Files with a password are not kept. | Fail kekal dalam pelayar peranti ini supaya anda boleh menyambung selepas muat semula atau tertutup. Ini termasuk fail asal sebelum dihitamkan. Ia dipadam selepas disimpan. Kerja yang belum disimpan dikekalkan paling lama 7 hari dan dipadam apabila dibuka semula. Matikan jika berkongsi komputer. Fail berkata laluan tidak disimpan sementara.
 关于和开源授权 | About and open source licences | Perihal dan lesen sumber terbuka
 这个编辑器本身也用 AGPL-3.0 授权。 | This editor is itself licensed under AGPL-3.0. | Editor ini sendiri dilesenkan di bawah AGPL-3.0.
 这台设备放不下暂存的文件，请记得保存。 | There is no room to keep this file. Please remember to save. | Tiada ruang untuk simpanan sementara. Sila ingat untuk menyimpan.
@@ -273,6 +273,8 @@ Gelasio（像 Georgia） | Gelasio (like Georgia) | Gelasio (seperti Georgia)
 没有找到“{0}”。 | “{0}” was not found. | “{0}” tidak dijumpai.
 没有找到{0}。 | Nothing found for: {0}. | Tiada hasil untuk: {0}.
 第一次使用要下载识别引擎，大约 14 MB | The first time needs a 14 MB download | Kali pertama perlu muat turun kira-kira 14 MB
+正在载入识别引擎 | Loading the reader | Memuatkan pembaca
+已删除这台设备记住的签名。 | The remembered signature was deleted from this device. | Tandatangan yang diingati telah dipadam daripada peranti ini.
 正在启动识别 | Starting the reader | Memulakan pembaca
 正在识别第 {0} 页 | Reading page {0} | Membaca halaman {0}
 识别了 {0} 个字。现在可以搜索和自动查找，请核对结果。 | Read {0} character[s]. You can search now. Please check the results. | {0} aksara dibaca. Anda boleh mencari sekarang. Sila semak hasilnya.

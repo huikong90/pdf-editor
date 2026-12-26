@@ -12,13 +12,13 @@
 
 ## 怎样确认它是安全的
 
-**1. 确认 exe 来自这份代码**
+**1. 确认 exe 来自这份代码**（只适用于 Releases 的正式版；Actions 里的测试版没有这个证明）
 
 ```
 gh attestation verify PDF-Editor.exe --repo huikong90/pdf-editor
 ```
 
-或在 PowerShell 比对指纹，应该和 Release 里的 `.sha256.txt` 一样：
+或在 PowerShell 比对指纹，应该和 Release 里的 `.sha256.txt` 一样。指纹只能证明下载没有出错，不能证明是谁发布的，所以上面那一项比较可靠：
 
 ```
 Get-FileHash PDF-Editor.exe
@@ -26,7 +26,7 @@ Get-FileHash PDF-Editor.exe
 
 **2. 扫描病毒**：把 exe 上传到 [virustotal.com](https://www.virustotal.com)。不要上传你的 PDF。
 
-**3. 确认不联网**：关掉网络试用；或在 Windows 防火墙加一条出站规则，禁止 `PDF-Editor.exe` 联网。
+**3. 确认不联网**：关掉网络试用；或打开 Windows 的“资源监视器 → 网络”，看窗口连到哪里。只用防火墙挡住 `PDF-Editor.exe` 是不够的，因为窗口由 Edge（`msedge.exe`）显示；挡住 `msedge.exe` 则会连平常的 Edge 也不能上网。
 
 **4. 审查代码**：先看这几个文件，它们决定程序能做什么。
 
@@ -51,9 +51,9 @@ Get-FileHash PDF-Editor.exe
 
 ## GitHub 自动做的检查
 
-每次更新代码都会执行，结果在 [Actions](../../actions) 公开：引擎文件和官方指纹一致、我们的代码没有外部网址、涂黑的内容真的从文件里消失、exe 运行时没有连接其他电脑，以及 CodeQL 漏洞扫描。
+每次更新代码都会执行，结果在 [Actions](../../actions) 公开：引擎文件和官方指纹一致、我们的代码没有外部网址、涂黑的内容真的从文件里消失、文字识别没有请求外部网址、exe 运行时没有连接其他电脑，以及 CodeQL 漏洞扫描。
 
-**这些检查不能保证什么：** 自动扫描可能看漏问题，联网检查只观察启动后的几十秒。所以仍然建议自己用防火墙挡住它。
+**这些检查不能保证什么：** 自动扫描可能看漏问题，Windows 上的联网检查只观察启动后的几十秒，而且只看 TCP 连接。文字识别的联网检查是在 Linux 上用同一个程序做的。所以处理敏感文件时，仍然建议先关掉网络。
 
 ## 自己编译
 

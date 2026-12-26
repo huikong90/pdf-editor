@@ -59,7 +59,7 @@ async function load(data, name, { demo = false, password = '', then } = {}) {
   const s = openSrc(data, name, password, p => load(data, name, { password: p, then })); if (!s) return;
   for (const o of S.src) o.doc.destroy();
   Object.assign(S, { src: [s], name, demo, items: [], form: {}, sel: 0, edit: 0, zoom: 1, cur: 0, dirty: false, pages: pagesOf(0, s.doc) });
-  draft = { id: Date.now(), files: 0, last: '' }; past = []; future = []; buttons(); nativeLines.clear(); ocr.clear(); pics.clear(); sizes.clear(); views.clear(); pick = new Set(); which = { mode: 'all', ids: new Set() }; plainName = false; typedName = ''; hush.clear();
+  dropDraft(); past = []; future = []; buttons(); nativeLines.clear(); ocr.clear(); pics.clear(); sizes.clear(); views.clear(); pick = new Set(); which = { mode: 'all', ids: new Set() }; plainName = false; typedName = ''; hush.clear();
   wm.text = ''; wm.img = null; wm.dx = wm.dy = 0; $('wmText').value = ''; makeTile(); $('wmMore').hidden = true; num.pos = ''; $('num-0').checked = true; $('numMore').hidden = true; wm.scope = 'all'; $('scope-a').checked = true; num.from = 1; $('numFrom').value = 1; wmLast = wmPart(); wmKey = ''; thumbCache.clear(); closeFind();
   $('name').textContent = name; $('findMsg').textContent = ''; $('find').value = ''; $('newPass').value = ''; $('organiser').hidden = true;
   view(false); $('toast').classList.remove('show'); rebuild(); $('scroller').scrollTop = $('scroller').scrollLeft = 0; setTool(task === 'pages' ? 'sel' : task); if (task === 'pages') organise(true); task = 'sel'; then?.();
@@ -78,9 +78,10 @@ async function readFile(f) {                              // PDF bytes from a PD
   toast(T('“{0}”不是 PDF 或图片。', f.name)); return null;
 }
 /* ---- keeping unfinished work ---- */
-let draft = { id: 0, files: 0, last: '' }, keeping = false, keepBusy = false; const keepOn = () => !!store.get('keep');
+let draft = { id: 0, files: 0, last: '' }, keeping = false, keepBusy = false, keepJob = Promise.resolve(); const keepOn = () => !!store.get('keep');
 const canvasOf = async url => { const i = await loadImg(url), c = canvas(i.naturalWidth, i.naturalHeight); c.getContext('2d').drawImage(i, 0, 0); return c; };
-async function keepNow() {                                // only after a change, never for the sample or for files with a password
+const keepNow = () => { const was = keepBusy, job = keepOnce(); if (keepBusy && !was) keepJob = job; return job; };
+async function keepOnce() {                               // only after a change, never for the sample or for files with a password
   if (!keepOn() || keepBusy || !S.dirty || S.demo || !S.pages.length || $('app').hidden || S.src.some(o => o.password)) return false;
   const text = state(), key = text + ocr.size + S.white; if (key === draft.last) return true; keepBusy = true; const d = draft;
   try {
@@ -88,8 +89,10 @@ async function keepNow() {                                // only after a change
     await D.saveState(d.id, { v: 1, at: Date.now(), name: S.name, text, white: S.white, cur: S.cur, ocr: [...ocr], assets: assets.map(a => ({ png: a.png, url: a.url, ratio: a.ratio })), wmImgs: wmImgs.map(c => c.toDataURL('image/png')) }); d.last = key; return true;
   } catch (e) { console.warn('not kept', e); if (!keeping) { keeping = true; toast(T('这台设备放不下暂存的文件，请记得保存。')); } return false; } finally { keepBusy = false; }
 }
-setInterval(keepNow, 4000); document.addEventListener('visibilitychange', () => { if (document.hidden) keepNow(); });
-const dropDraft = async () => { const d = draft; draft = { id: Date.now(), files: 0, last: '' }; if (d.files) try { await D.remove(d.id); } catch { /* nothing kept */ } };
+setInterval(keepNow, 4000); setInterval(() => { if (keepOn()) D.list().catch(() => {}); }, 36e5);   // the second one throws away what is too old
+ document.addEventListener('visibilitychange', () => { if (document.hidden) keepNow(); });
+const newDraft = () => { draft = { id: Math.max(Date.now(), draft.id + 1), files: 0, last: '' }; };
+const dropDraft = async () => { const d = draft, busy = keepBusy; newDraft(); await keepJob.catch(() => {}); if (d.files || busy) try { await D.remove(d.id); } catch { /* nothing kept */ } };   // waits, so a copy that is still being written goes too
 async function showDrafts() {
   let l = []; if (keepOn()) try { l = await D.list(); } catch { /* no storage here */ } $('drafts').hidden = !l.length;
   $('draftList').replaceChildren(...l.map(d => { const w = new Date(d.at), go = el('button', { className: 'open' }, el('b', { textContent: d.name }), el('small', { textContent: w.toLocaleString(document.documentElement.lang, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) })), x = el('button', { className: 'ic', ariaLabel: T('删除') }, icon('x')); go.onclick = () => resume(d.id); x.onclick = async () => { await D.remove(d.id); showDrafts(); }; return el('li', {}, go, x); }));
@@ -115,7 +118,7 @@ async function openFiles(list) {                          // the first opens, th
   if (rest.length) task = 'pages'; load(data, f.name.replace(/\.(png|jpe?g|webp)$/i, '.pdf'), { then: () => rest.length && addFiles(rest) });
 }
 $('file').onchange = e => { const l = [...e.target.files]; e.target.value = ''; openFiles(l); };
-$('goHome').onclick = async () => { endEdit(); const back = () => { S.dirty = false; view(true); showDrafts(); }; if (S.dirty && await keepNow()) back(); else leave(() => { dropDraft(); back(); }); };
+$('goHome').onclick = async () => { endEdit(); const back = () => { S.dirty = false; view(true); showDrafts(); }; await keepJob.catch(() => {}); if (S.dirty && await keepNow()) { newDraft(); back(); } else leave(() => { dropDraft(); back(); }); };
 addEventListener('beforeunload', e => { if (S.dirty && !S.demo) e.preventDefault(); });
 addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); document.body.classList.add('over'); } });
 addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('over'); });
@@ -464,7 +467,7 @@ document.querySelectorAll('[name=fill]').forEach(r => r.onchange = () => { S.whi
 let reader, reading = false;
 async function getReader(say) {
   if (reader) return reader; const parts = [['ocr/worker.min.js', 111162], ['ocr/tesseract-core-simd-lstm.wasm.js', 3954569], ['ocr/eng.txt', 6932132], ['ocr/chi_sim.txt', 3294712]], total = parts.reduce((t, p) => t + p[1], 0); let got = 0;
-  say(T('第一次使用要下载识别引擎，大约 14 MB'), 0); const [wk, core, eng, chi] = await Promise.all(parts.map(([u, t]) => getFile(u, t, (_, n) => { got += n; say(null, got / total); })));
+  say(T(DESK ? '正在载入识别引擎' : '第一次使用要下载识别引擎，大约 14 MB'), 0); const [wk, core, eng, chi] = await Promise.all(parts.map(([u, t]) => getFile(u, t, (_, n) => { got += n; say(null, got / total); })));
   if (!window.Tesseract) await new Promise((ok, no) => { const s = el('script', { src: 'ocr/tesseract.min.js', onload: ok, onerror: no }); document.head.append(s); });
   const unbase = u => Uint8Array.from(atob(new TextDecoder().decode(u)), c => c.charCodeAt(0));   // language data is stored as base64 text
   const url = (b, t = 'text/javascript') => URL.createObjectURL(new Blob([b], { type: t }));   // blob addresses work inside the viewer's sandbox
@@ -593,6 +596,7 @@ function dropPaper(c) {
 $('sigFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f || !S.pages.length) return; try { const t = trim(dropPaper(await fileImage(f, 1400))); if (!t) { toast(T('照片里找不到签名，请用深色笔写在白纸上再拍。')); return; } const a = await addAsset(t); placeSig(a); remember(a); } catch { toast(T('这张图片打不开，请用 JPG 或 PNG。')); } };
 function showSaved() { const u = store.get('sig'); $('sigSaved').hidden = !u; if (u) $('sigSavedImg').src = u; }
 $('sigUse').onclick = async () => { const u = store.get('sig'); if (!u || !S.pages.length) return; const i = await loadImg(u), c = canvas(i.naturalWidth, i.naturalHeight); c.getContext('2d').drawImage(i, 0, 0); placeSig(await addAsset(c)); };
+$('sigKeep').addEventListener('change', e => { if (!e.target.checked && store.get('sig')) { store.set('sig', null); showSaved(); toast(T('已删除这台设备记住的签名。')); } });
 $('sigForget').onclick = () => { store.set('sig', null); $('sigKeep').checked = false; showSaved(); };
 
 function sigAll() {
@@ -735,16 +739,16 @@ $('leftMark').onclick = () => { const l = result.report.leftovers.map(l => ({ pi
 $('save').onclick = () => saveNow();
 async function saveNow() {
   const filename = ($('outName').value.trim().replace(/[\\/:*?"<>|]/g, ' ').replace(/\.(pdf|zip|jpg|txt)$/i, '') || 'PDF') + '.' + result.ext, blob = new Blob([result.out], { type: result.type });
-  if (window.claude?.use) {
+  if (!DESK && window.claude?.use) {
     dl ??= await Promise.race([window.claude.use('downloads').catch(() => null), wait(4000)]); if (!dl) { $('saveMsg').textContent = T('这里不能保存文件。请在浏览器打开这个页面再试。'); return; }
-    try { await dl.save({ filename, data: blob }); $('saveMsg').textContent = T('已保存。'); $('doneHead').textContent = T('保存好了'); S.dirty = false; if (which.mode === 'all') dropDraft(); }
+    try { await dl.save({ filename, data: blob }); $('saveMsg').textContent = T('已保存。'); $('doneHead').textContent = T('保存好了'); S.dirty = false; dropDraft(); }
     catch (e) { $('saveMsg').textContent = e.code === 'declined' ? T('你取消了保存，文件还在这里，可以再保存一次。') : e.code === 'host_unavailable' ? T('这个 app 不能保存文件。请用浏览器打开这个页面。') : T('没有保存成功，请稍后再按一次。'); }
   } else if (DESK && window.showSaveFilePicker) {
-    try { const h = await showSaveFilePicker({ suggestedName: filename }), w = await h.createWritable(); await w.write(blob); await w.close(); $('saveMsg').textContent = T('已保存。'); $('doneHead').textContent = T('保存好了'); S.dirty = false; if (which.mode === 'all') dropDraft(); }
+    try { const h = await showSaveFilePicker({ suggestedName: filename }), w = await h.createWritable(); await w.write(blob); await w.close(); $('saveMsg').textContent = T('已保存。'); $('doneHead').textContent = T('保存好了'); S.dirty = false; dropDraft(); }
     catch (e) { $('saveMsg').textContent = e.name === 'AbortError' ? T('你取消了保存，文件还在这里，可以再保存一次。') : T('没有保存成功，请稍后再按一次。'); }
-  } else { const a = el('a', { href: URL.createObjectURL(blob), download: filename }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); $('saveMsg').textContent = T('已保存到“下载”文件夹。'); $('doneHead').textContent = T('保存好了'); S.dirty = false; if (which.mode === 'all') dropDraft(); }
+  } else { const a = el('a', { href: URL.createObjectURL(blob), download: filename }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); $('saveMsg').textContent = T('已保存到“下载”文件夹。'); $('doneHead').textContent = T('保存好了'); S.dirty = false; dropDraft(); }
 }
-window.claude?.use?.('downloads').then(d => { dl = d; }, () => {});
+if (!DESK) window.claude?.use?.('downloads').then(d => { dl = d; }, () => {});
 
 /* ---- example content for the sample file ---- */
 async function demoItems() {
