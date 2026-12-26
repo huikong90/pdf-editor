@@ -86,7 +86,7 @@ async function keepOnce() {                               // only after a change
   const text = state(), key = text + ocr.size + S.white; if (key === draft.last) return true; keepBusy = true; const d = draft;
   try {
     if (d.files !== S.src.length) { await D.saveFiles(d.id, S.src.map(o => ({ name: o.name ?? '', data: o.data }))); d.files = S.src.length; }
-    await D.saveState(d.id, { v: 1, at: Date.now(), name: S.name, text, white: S.white, cur: S.cur, ocr: [...ocr], assets: assets.map(a => ({ png: a.png, url: a.url, ratio: a.ratio })), wmImgs: wmImgs.map(c => c.toDataURL('image/png')) }); d.last = key; return true;
+    await D.saveState(d.id, { v: 1, at: Date.now(), name: S.name, text, white: S.white, cur: S.cur, ocr: [...ocr], assets: assets.map((a, n) => S.items.some(i => i.kind === 'sig' && i.img === n) ? { png: a.png, url: a.url, ratio: a.ratio } : null), wmImgs: wmImgs.map(c => c && c === wm.img ? c.toDataURL('image/png') : null) });   // only pictures that are on a page now: a signature that was taken off is not kept d.last = key; return true;
   } catch (e) { console.warn('not kept', e); if (!keeping) { keeping = true; toast(T('这台设备放不下暂存的文件，请记得保存。')); } return false; } finally { keepBusy = false; }
 }
 setInterval(keepNow, 4000); setInterval(() => { if (keepOn()) D.list().catch(() => {}); }, 36e5);   // the second one throws away what is too old
@@ -101,7 +101,7 @@ async function resume(id) {
   if (!await engine()) return; try {
     const { files, state: k } = await D.read(id), old = JSON.parse(k.text); await load(files[0].data, k.name); if (!S.src.length) return;
     for (const f of files.slice(1)) S.src.push({ ...f, password: '', doc: E.openDoc(M, f.data) });
-    const a0 = assets.length, w0 = wmImgs.length; assets.push(...k.assets); for (const u of k.wmImgs) wmImgs.push(await canvasOf(u)); for (const i of old.items) if (i.kind === 'sig') i.img += a0; if (old.wm.img >= 0) old.wm.img += w0;
+    const a0 = assets.length, w0 = wmImgs.length; assets.push(...k.assets); for (const u of k.wmImgs) wmImgs.push(u ? await canvasOf(u) : null); for (const i of old.items) if (i.kind === 'sig') i.img += a0; if (old.wm.img >= 0) old.wm.img += w0;
     Object.assign(S, { items: old.items, pages: old.pages, form: old.form, white: k.white, dirty: true }); $(k.white ? 'fill-w' : 'fill-b').checked = true; nextId = Math.max(nextId, ...old.items.map(i => i.id + 1), ...old.pages.map(p => p.id + 1)); for (const [q, v] of k.ocr) ocr.set(q, v);
     wmBack(old.wm); draft = { id, files: files.length, last: '' }; views.clear(); rebuild(); show(k.cur); toast(T('已恢复上次的修改。'));
   } catch (e) { console.error(e); toast(T('这份暂存打不开了。')); }

@@ -13,7 +13,7 @@ const dir = mkdtempSync(join(tmpdir(), 'pdfed-')), root = new URL('..', import.m
 let app, ws, id = 0, page; const open = new Map();
 const send = (method, params = {}, sessionId = page) => new Promise((ok, no) => { open.set(++id, { ok, no }); ws.send(JSON.stringify({ id, method, params, sessionId })); });
 const run = async code => { const r = await send('Runtime.evaluate', { expression: `(async()=>{const $=i=>document.getElementById(i),wait=ms=>new Promise(r=>setTimeout(r,ms));${code}})()`, awaitPromise: true, returnByValue: true, userGesture: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result.value; };
-const until = async (code, what, seconds = 90) => { for (const end = Date.now() + seconds * 1000; Date.now() < end; await wait(200)) if (await run(`return !!(${code})`)) return; throw new Error('waited too long: ' + what); };
+const until = async (code, what, seconds = 90) => { let last = ''; for (const end = Date.now() + seconds * 1000; Date.now() < end; await wait(200)) try { if (await run(`return !!(${code})`)) return; last = ''; } catch (e) { last = ` (${e.message})`; } throw new Error('waited too long: ' + what + last); };   // a page that is still loading has no elements yet
 const kept = () => run(`return new Promise((ok,no)=>{const r=indexedDB.open('pdfed-drafts',1);r.onupgradeneeded=()=>{r.result.createObjectStore('files');r.result.createObjectStore('state')};r.onerror=()=>no(r.error);r.onsuccess=()=>{const d=r.result,t=d.transaction(['files','state']),f=t.objectStore('files').count(),s=t.objectStore('state').count();t.oncomplete=()=>{d.close();ok(f.result+s.result)}}})`);
 const outside = () => asked.filter(u => !/^(blob:|data:|http:\/\/127\.0\.0\.1:476\d\d\/|devtools:|chrome:|about:)/.test(u));
 
@@ -32,7 +32,9 @@ before(async () => {
     else if (m.method === 'Target.attachedToTarget') { const s = m.params.sessionId; send('Network.enable', {}, s).catch(() => {}); send('Runtime.runIfWaitingForDebugger', {}, s).catch(() => {}); }   // the reader works in a worker of its own
   };
   page = (await send('Target.attachToTarget', { targetId: list.find(t => t.type === 'page').id, flatten: true }, undefined)).sessionId; await send('Network.enable'); await send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
-  await run(`window.showSaveFilePicker=async o=>{window.saved=o.suggestedName;return{createWritable:async()=>({write:async()=>{},close:async()=>{}})}}`); await until(`!$('app').hidden`, 'the file to open');
+  // The stand-in for the save window has to be there before the page is, so load the page once more with it.
+  await until(`location.hostname==='127.0.0.1'&&document.readyState==='complete'`, 'the first page'); await send('Page.enable'); await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.showSaveFilePicker=async o=>{window.saved=o.suggestedName;return{createWritable:async()=>({write:async()=>{},close:async()=>{}})}}` });
+  await run(`window.first=true`); await send('Page.reload'); await until(`!window.first&&document.readyState==='complete'&&!$('app').hidden`, 'the file to open');
 });
 after(async () => { try { await send('Browser.close', {}, undefined); } catch { /* gone already */ } ws?.close(); await wait(500); app?.kill(); rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); });
 
@@ -47,8 +49,12 @@ test('reading a scan works and asks no outside address', async () => {
 test('an outside address is refused even when asked for', async () => { assert.equal(await run(`return fetch('https://example.com/').then(()=>'reached',()=>'refused')`), 'refused'); });
 test('saving only one page clears the kept original', async () => {
   await run(`$('findX').click();$('keep').checked=true;$('keep').onchange({target:$('keep')})`); for (let i = 0; i < 50 && await kept() < 2; i++) await wait(200); assert.equal(await kept(), 2, 'the unfinished work is kept first');
-  await run(`$('export').click();await wait(300);$('which-s').click();$('whichIn').value='1';$('whichIn').oninput();await wait(300);$('run').click()`); await until(`window.saved`, 'the file to be saved'); await wait(500); assert.equal(await kept(), 0); await wait(4500); assert.equal(await kept(), 0, 'and it does not come back');
+  await run(`$('export').click();await wait(300);$('which-s').click();$('whichIn').value='1';$('whichIn').oninput();await wait(300);$('run').click()`); await until(`window.saved`, 'the file to be saved'); for (let i = 0; i < 50 && await kept(); i++) await wait(100); assert.equal(await kept(), 0); await wait(4500); assert.equal(await kept(), 0, 'and it does not come back');
+});
+test('a signature that was taken off the page is not kept with the unfinished work', async () => {
+  const signed = () => run(`return new Promise((ok,no)=>{const r=indexedDB.open('pdfed-drafts',1);r.onerror=()=>no(r.error);r.onsuccess=()=>{const q=r.result.transaction('state').objectStore('state').getAll();q.onsuccess=()=>{r.result.close();ok(q.result.map(s=>s.assets.filter(Boolean).length+'/'+JSON.parse(s.text).items.filter(i=>i.kind==='sig').length).join())}}})`), is = async v => { for (let i = 0; i < 60 && await signed() !== v; i++) await wait(200); assert.equal(await signed(), v); };
+  await run(`$('outDlg').close();const c=document.createElement('canvas');c.width=60;c.height=30;c.getContext('2d').fillRect(5,5,50,20);localStorage.setItem('pdfed.sig',JSON.stringify(c.toDataURL('image/png')));$('sigUse').click()`); await is('1/1'); await run(`$('undo').click()`); await is('0/0');
 });
 test('a remembered signature goes when the box is unticked', async () => {
-  assert.equal(await run(`$('outDlg').close();localStorage.setItem('pdfed.sig',JSON.stringify('data:image/png;base64,iVBORw0KGgo='));$('sigKeep').checked=true;$('sigKeep').click();return localStorage.getItem('pdfed.sig')`), null);
+  assert.equal(await run(`localStorage.setItem('pdfed.sig',JSON.stringify('data:image/png;base64,iVBORw0KGgo='));$('sigKeep').checked=true;$('sigKeep').click();return localStorage.getItem('pdfed.sig')`), null);
 });
