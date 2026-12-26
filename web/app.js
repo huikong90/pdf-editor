@@ -256,9 +256,18 @@ async function addFonts(list) {
   } catch (err) { console.warn(err); toast(T('“{0}”不是可以用的字体文件，请选 TTF、OTF 或 TTC。', f.name)); }
   if (first) { showFonts(); ctxKey = ''; change({ font: first }); toast(kept ? T('加入了字体“{0}”，以后也可以选。', myFonts.find(f => f.id === first).name) : T('加入了字体“{0}”。这里不能保存字体，下次要重新加入。', myFonts.find(f => f.id === first).name)); }
 }
+const SIZES = [8, 9, 10, 10.5, 11, 12, 14, 16, 18, 20, 22, 24, 28, 36, 48, 72], WIDTHS = [.5, 1, 1.5, 2, 2.5, 3, 4, 6, 8, 12, 20];
+const typeAgain = () => { if (S.edit) viewOf(sel()?.pid)?.layer.querySelector('.editing textarea')?.focus({ preventScroll: true }); };
+function numPick(name, value, list, min, max, set) {      // a number to type, with a list to choose from
+  const now = Math.round(value * 10) / 10, n = el('input', { value: now, inputMode: 'decimal', ariaLabel: name, title: name, autocomplete: 'off' }), f = el('select', { ariaLabel: name, title: name, tabIndex: -1 }, ...[...new Set([...list, now])].sort((a, b) => a - b).map(v => el('option', { value: v, textContent: v })));
+  const go = v => { v = Math.round(v * 10) / 10; if (!(v > 0)) { n.value = now; return; } v = Math.max(min, Math.min(max, v)); if (v === now) n.value = now; else set(v); };
+  f.value = now; f.onchange = () => { go(+f.value); typeAgain(); }; n.onfocus = () => n.select(); n.onchange = () => go(parseFloat(n.value.replace(',', '.')));
+  n.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); n.blur(); typeAgain(); } else if (e.key === 'Escape') { e.preventDefault(); n.value = now; n.blur(); typeAgain(); } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const up = e.key === 'ArrowUp', all = [...f.options].map(o => +o.value), next = up ? all.find(v => v > now) : all.findLast(v => v < now); if (next) { go(next); $('ctx').querySelector('.num input')?.focus(); } } };
+  return el('span', { className: 'num' }, n, f);
+}
 function fontPick(value) {
   const opt = ([v, t]) => el('option', { value: v, textContent: T(t) }), f = el('select', { className: 'font', ariaLabel: T('字体') }, ...[...FONTLIST, ...myFonts.length ? [['从电脑加入的字体', myFonts.map(o => [o.id, o.name])]] : []].map(([label, l]) => el('optgroup', { label: T(label) }, ...l.map(opt))), opt(['+', '从电脑加入字体…']));
-  f.value = value; f.onchange = () => { if (f.value === '+') { f.value = value; $('fontFile').click(); return; } const id = S.edit; change({ font: f.value }); if (id) viewOf(sel()?.pid)?.layer.querySelector('.editing textarea')?.focus({ preventScroll: true }); }; return f;
+  f.value = value; f.onchange = () => { if (f.value === '+') { f.value = value; $('fontFile').click(); return; } change({ font: f.value }); typeAgain(); }; return f;
 }
 
 /* ---- typing right on the page ---- */
@@ -323,6 +332,7 @@ let act = null; function dropAct() { if (!act) return; act.ghost?.remove(); if (
 {
   const L = $('pages'), cl = (v, hi) => Math.max(0, Math.min(hi, v)), pt = (e, v) => { const b = v.el.getBoundingClientRect(); return [(e.clientX - b.left) / v.k, (e.clientY - b.top) / v.k]; };
   L.addEventListener('pointerdown', e => {
+    if (document.activeElement?.closest('#ctx')) document.activeElement.blur();   // takes a number that was still being typed
     if (e.button || act || e.target.closest('.forms>*,textarea')) return; if (S.edit) { endEdit(); if (S.tool === 'sel' && !e.target.closest('[data-id]')) { S.sel = 0; draw(); return; } }
     const page = e.target.closest('.page'); if (!page) { if (S.sel) { S.sel = 0; draw(); } return; } const v = viewOf(+page.dataset.pid), box = e.target.closest('[data-id]'), [x, y] = pt(e, v);
     if (!box && S.tool === 'mark' && e.target.classList.contains('wm')) act = { v, x, y, wm: [wm.dx, wm.dy] };
@@ -390,7 +400,7 @@ $('cardX').onclick = () => { if (S.tool === 'cut' && !wide()) card(null); else s
 /* ---- the small bar with choices, next to what is selected ---- */
 const COLORS = [['#111111', '黑色'], ['#12309b', '蓝色'], ['#d3301b', '红色'], ['#0a7a3b', '绿色'], ['#ffffff', '白色']], LIGHTS = [['#ffe14d', '黄色'], ['#a4f285', '绿色'], ['#93dcff', '蓝色'], ['#ffb8d4', '粉红'], ['#ffc873', '橙色']];
 const HINTS = { retext: '点一下要改的字', text: '点一下要加文字的地方', date: '点一下要放日期的地方', tick: '点一下要打勾的地方', cross: '点一下要打叉的地方' }; let ctxKey = '';
-$('ctx').addEventListener('mousedown', e => { if (!e.target.closest('select')) e.preventDefault(); });
+$('ctx').addEventListener('mousedown', e => { if (!e.target.closest('select,input')) e.preventDefault(); });
 function ctx() {
   const i = sel(), t = S.tool, C = $('ctx'), kind = i ? i.kind : t === 'hl' ? 'hl' : DRAWS.includes(t) ? 'ink' : TAPS.includes(t) ? 'tap' : t === 'cut' && $('card').hidden ? 'cutting' : ''; C.hidden = !kind; $('stage').classList.toggle('busy', !!kind); if (!kind) { ctxKey = ''; return; }
   const v = i ?? { size: pen.size, font: pen.font, bold: pen.bold, w: pen.w, m: pen.m, color: kind === 'hl' ? (pen.m ? pen.mark : pen.hl) : kind === 'tap' ? pen.text : pen.color }, key = JSON.stringify([kind, i?.id, t, v.size, v.font, v.bold, v.w, v.m, v.color, S.white, S.edit]);
@@ -400,8 +410,8 @@ function ctx() {
     if (!i && isShape(t)) out.push(...SHAPES.map(([id, n]) => b(id, n, () => setTool(id), id === t)), bar());
     if (kind === 'tap' && HINTS[t] && !isShape(t)) out.push(el('span', { className: 'say', textContent: HINTS[t] }));
     if (kind === 'cutting') { const f = el('button', { textContent: T('查找和清单'), onclick: () => card($('card').hidden ? 'cut' : null) }); out.push(el('span', { className: 'say', textContent: T('拖出一个框，或点一个字') }), f); }
-    if (kind === 'txt' || t === 'text' && !i) { const f = fontPick(v.font); const step = d => change({ size: Math.max(4, Math.min(200, Math.round(v.size + d * (v.size >= 24 ? 2 : 1)))) }); out.push(b('minus', T('缩小字'), () => step(-1)), el('span', { className: 'v', textContent: Math.round(v.size * 10) / 10 }), b('plus', T('放大字'), () => step(1)), b(el('b', { textContent: 'B' }), T('粗体'), () => change({ bold: !v.bold }), !!v.bold), f, bar()); }
-    if (kind === 'ink') out.push(b('minus', T('细一点'), () => change({ w: Math.max(.5, v.w - .5) })), el('span', { className: 'v', textContent: v.w }), b('plus', T('粗一点'), () => change({ w: Math.min(20, v.w + .5) })), bar());
+    if (kind === 'txt' || t === 'text' && !i) { out.push(fontPick(v.font), numPick(T('字号'), v.size, SIZES, 4, 200, size => change({ size })), b(el('b', { textContent: 'B' }), T('粗体'), () => change({ bold: !v.bold }), !!v.bold), bar()); }
+    if (kind === 'ink') out.push(numPick(T('粗细'), v.w, WIDTHS, .5, 20, w => change({ w })), bar());
     if (kind === 'hl') out.push(...[['', 'hl', '荧光笔'], ['u', 'under', '下划线'], ['s', 'strike', '删除线']].map(([m, ic, n]) => b(ic, n, () => { if (!i) pen.m = m; change({ m, color: m ? pen.mark : pen.hl }); }, (v.m ?? '') === m)), bar(), inks(v.m ? COLORS : LIGHTS)); else if (['txt', 'ink'].includes(kind) || kind === 'tap' && t !== 'retext') out.push(inks(COLORS));
     if (kind === 'sig') out.push(el('button', { textContent: T('放到每一页'), onclick: sigAll }));
     if (i) { if (kind !== 'hl' && kind !== 'sig') out.push(bar()); if (kind === 'txt' && !S.edit) out.push(b('retext', T('修改文字'), () => startEdit(i.id))); if (kind !== 'cut' && kind !== 'hl') out.push(b('copy', T('复制一份'), copySel)); out.push(b('del', T('删除'), () => remove(i.id))); }

@@ -164,11 +164,9 @@ Gelasio（像 Georgia） | Gelasio (like Georgia) | Gelasio (seperti Georgia)
 加入了字体“{0}”。这里不能保存字体，下次要重新加入。 | Added “{0}”. It can't be kept here, so add it again next time. | “{0}” ditambah. Ia tidak dapat disimpan di sini, jadi tambah semula lain kali.
 可以直接在页面上拖动水印。 | Drag the watermark on the page to move it. | Seret tera air pada halaman untuk mengalihkannya.
 放回原位 | Put it back | Kembalikan
-缩小字 | Smaller text | Kecilkan teks
-放大字 | Larger text | Besarkan teks
 粗体 | Bold | Tebal
-细一点 | Thinner | Lebih nipis
-粗一点 | Thicker | Lebih tebal
+字号 | Text size | Saiz teks
+粗细 | Thickness | Ketebalan garisan
 放到每一页 | Put on every page | Letak di semua halaman
 修改文字 | Edit the text | Edit teks ini
 复制一份 | Duplicate | Salin
