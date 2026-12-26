@@ -4,12 +4,12 @@
 
 | 改动 | 网页版 | GitHub `main` | Windows 版（Releases） |
 |---|---|---|---|
-| 安全复核后的修正（2026-12-26） | 已更新 | 已更新 | 还没有 |
-| 文字加线和斜体、水印加线、更多图形（2026-12-26） | 已更新 | 已更新 | 还没有 |
-| 字号选单、修正加入字体（2026-12-26） | 已更新 | 已更新 | 还没有 |
-| 更多字体、水印可以拖动（2026-12-25） | 已更新 | 已更新 | 还没有 |
-| 保存时选页、保存前提示个人资料（2026-12-25） | 已更新 | 已更新 | 还没有 |
-| 第一版 1.0.0 | 已更新 | 已更新 | 还没有正式发布 |
+| 安全复核后的修正（2026-12-26） | 已更新 | 已更新 | [1.0.0](https://github.com/huikong90/pdf-editor/releases/tag/v1.0.0) |
+| 文字加线和斜体、水印加线、更多图形（2026-12-26） | 已更新 | 已更新 | [1.0.0](https://github.com/huikong90/pdf-editor/releases/tag/v1.0.0) |
+| 字号选单、修正加入字体（2026-12-26） | 已更新 | 已更新 | [1.0.0](https://github.com/huikong90/pdf-editor/releases/tag/v1.0.0) |
+| 更多字体、水印可以拖动（2026-12-25） | 已更新 | 已更新 | [1.0.0](https://github.com/huikong90/pdf-editor/releases/tag/v1.0.0) |
+| 保存时选页、保存前提示个人资料（2026-12-25） | 已更新 | 已更新 | [1.0.0](https://github.com/huikong90/pdf-editor/releases/tag/v1.0.0) |
+| 第一版 | 已更新 | 已更新 | [1.0.0](https://github.com/huikong90/pdf-editor/releases/tag/v1.0.0) |
 
 ## 2026-12-26：安全复核后的修正
 
