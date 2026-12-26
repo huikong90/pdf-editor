@@ -119,7 +119,7 @@ $('goHome').onclick = async () => { endEdit(); const back = () => { S.dirty = fa
 addEventListener('beforeunload', e => { if (S.dirty && !S.demo) e.preventDefault(); });
 addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); document.body.classList.add('over'); } });
 addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('over'); });
-addEventListener('drop', e => { document.body.classList.remove('over'); const l = [...e.dataTransfer.files]; if (!l.length) return; e.preventDefault(); if (!$('organiser').hidden) addFiles(l); else if ($('app').hidden) { task = 'sel'; openFiles(l); } else leave(() => openFiles(l)); });
+addEventListener('drop', e => { document.body.classList.remove('over'); const l = [...e.dataTransfer.files]; if (!l.length) return; e.preventDefault(); if (l.every(f => /\.(ttf|otf|ttc)$/i.test(f.name))) { engine().then(ok => ok && addFonts(l)); return; } if (!$('organiser').hidden) addFiles(l); else if ($('app').hidden) { task = 'sel'; openFiles(l); } else leave(() => openFiles(l)); });
 
 /* ---- pages on the desk: one long scroll, only the near ones are drawn ---- */
 const withPage = (p, f) => { const pg = S.src[p.src].doc.loadPage(p.idx); try { return f(pg); } finally { pg.destroy(); } };
@@ -247,14 +247,15 @@ function fontName(data) {                                 // the name inside the
   return best.trim();
 }
 function showFonts() { $('myFonts').hidden = !myFonts.length; $('fontList').replaceChildren(...myFonts.map(f => { const x = el('button', { className: 'ic', ariaLabel: T('删除') }, icon('x')); x.onclick = async () => { if (S.items.some(i => i.font === f.id)) { toast(T('这个文件正在用这个字体，不能删除。')); return; } myFonts = myFonts.filter(o => o !== f); if (pen.font === f.id) pen.font = 'sans'; E.ownFont(f.id); ctxKey = ''; showFonts(); try { await D.fonts.remove(f.id); } catch { /* was not kept */ } }; return el('li', {}, el('span', { textContent: f.name }), x); })); }
-$('fontFile').onchange = async e => {
-  const list = [...e.target.files]; e.target.value = ''; let first = null, kept = true;
+$('fontFile').onchange = e => { const l = [...e.target.files]; e.target.value = ''; addFonts(l); };
+async function addFonts(list) {
+  let first = null, kept = true;
   for (const f of list) try {
     const data = new Uint8Array(await f.arrayBuffer()); let name = ''; try { name = fontName(data); } catch { /* use the file name */ } name ||= f.name.replace(/\.\w+$/, ''); const id = 'own ' + name.replace(/[^\w\u3400-\u9fff -]/g, ''), o = { id, name, data };
     E.addFont(M, id, data); E.ownFont(id, id); fontBad.delete(id); myFonts = [...myFonts.filter(q => q.id !== id), o]; fontJobs.delete(id); loadFont(id); try { await D.fonts.put(o); } catch { kept = false; } first ??= id;
   } catch (err) { console.warn(err); toast(T('“{0}”不是可以用的字体文件，请选 TTF、OTF 或 TTC。', f.name)); }
   if (first) { showFonts(); ctxKey = ''; change({ font: first }); toast(kept ? T('加入了字体“{0}”，以后也可以选。', myFonts.find(f => f.id === first).name) : T('加入了字体“{0}”。这里不能保存字体，下次要重新加入。', myFonts.find(f => f.id === first).name)); }
-};
+}
 function fontPick(value) {
   const opt = ([v, t]) => el('option', { value: v, textContent: T(t) }), f = el('select', { className: 'font', ariaLabel: T('字体') }, ...[...FONTLIST, ...myFonts.length ? [['从电脑加入的字体', myFonts.map(o => [o.id, o.name])]] : []].map(([label, l]) => el('optgroup', { label: T(label) }, ...l.map(opt))), opt(['+', '从电脑加入字体…']));
   f.value = value; f.onchange = () => { if (f.value === '+') { f.value = value; $('fontFile').click(); return; } const id = S.edit; change({ font: f.value }); if (id) viewOf(sel()?.pid)?.layer.querySelector('.editing textarea')?.focus({ preventScroll: true }); }; return f;

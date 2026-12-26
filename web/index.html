@@ -95,7 +95,8 @@
       </div>
     </section>
 
-    <input id="fontFile" type="file" multiple accept=".ttf,.otf,.ttc,font/ttf,font/otf,font/collection" class="sr" tabindex="-1">
+    <!-- no accept: with a filter, Windows shows its Fonts folder as empty -->
+    <input id="fontFile" type="file" multiple class="sr" tabindex="-1">
     <input id="imgFile" type="file" accept="image/png,image/jpeg,image/webp" class="sr" tabindex="-1">
 
     <section id="organiser" aria-label="整理页面" hidden>
