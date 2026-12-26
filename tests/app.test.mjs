@@ -51,9 +51,31 @@ test('saving only one page clears the kept original', async () => {
   await run(`$('findX').click();$('keep').checked=true;$('keep').onchange({target:$('keep')})`); for (let i = 0; i < 50 && await kept() < 2; i++) await wait(200); assert.equal(await kept(), 2, 'the unfinished work is kept first');
   await run(`$('export').click();await wait(300);$('which-s').click();$('whichIn').value='1';$('whichIn').oninput();await wait(300);$('run').click()`); await until(`window.saved`, 'the file to be saved'); for (let i = 0; i < 50 && await kept(); i++) await wait(100); assert.equal(await kept(), 0); await wait(4500); assert.equal(await kept(), 0, 'and it does not come back');
 });
-test('a signature that was taken off the page is not kept with the unfinished work', async () => {
-  const signed = () => run(`return new Promise((ok,no)=>{const r=indexedDB.open('pdfed-drafts',1);r.onerror=()=>no(r.error);r.onsuccess=()=>{const q=r.result.transaction('state').objectStore('state').getAll();q.onsuccess=()=>{r.result.close();ok(q.result.map(s=>s.assets.filter(Boolean).length+'/'+JSON.parse(s.text).items.filter(i=>i.kind==='sig').length).join())}}})`), is = async v => { for (let i = 0; i < 60 && await signed() !== v; i++) await wait(200); assert.equal(await signed(), v); };
-  await run(`$('outDlg').close();const c=document.createElement('canvas');c.width=60;c.height=30;c.getContext('2d').fillRect(5,5,50,20);localStorage.setItem('pdfed.sig',JSON.stringify(c.toDataURL('image/png')));$('sigUse').click()`); await is('1/1'); await run(`$('undo').click()`); await is('0/0');
+/* ---- unfinished work ---- */
+const records = () => run(`return new Promise((ok,no)=>{const r=indexedDB.open('pdfed-drafts',1);r.onerror=()=>no(r.error);r.onsuccess=()=>{const q=r.result.transaction('state').objectStore('state').getAll();q.onsuccess=()=>{r.result.close();ok(q.result.map(s=>({name:s.name,signatures:s.assets.filter(Boolean).length,watermarks:s.wmImgs.filter(Boolean).length,pictures:JSON.stringify(s).split('data:image').length-1,items:JSON.parse(s.text).items.map(i=>i.kind==='txt'?i.text:i.kind)})))}}})`);
+const settles = async (what, check) => { let r; for (let i = 0; i < 60; i++) { r = await records(); if (check(r)) return r; await wait(200); } assert.fail(`${what}: ${JSON.stringify(r)}`); };
+const picture = `const c=document.createElement('canvas');c.width=60;c.height=30;c.getContext('2d').fillRect(5,5,50,20);`;
+// n picks one of three fixed texts, so nothing is built into the code but a number.
+const type = n => run(`$('tool-text').click();const p=document.querySelector('.page'),b=p.getBoundingClientRect(),o={bubbles:true,button:0,pointerId:1,clientX:b.left+b.width/3,clientY:b.top+b.height/3};p.setPointerCapture=()=>{};$('pages').setPointerCapture=()=>{};p.dispatchEvent(new PointerEvent('pointerdown',o));p.dispatchEvent(new PointerEvent('pointerup',o));await wait(200);const t=document.querySelector('.editing textarea');t.value=['KEEP ME','SECOND','THIRD'][${Number(n)}];t.oninput();t.blur();await wait(200)`);
+
+test('unfinished work is written once, and not again while nothing changes', async () => {
+  await run(`$('outDlg').close();window.writes=0;const put=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...a){if(this.transaction.db.name==='pdfed-drafts')window.writes++;return put.apply(this,a)}`);
+  await type(0); await settles('the text is kept', r => r.length === 1 && r[0].items.includes('KEEP ME')); await wait(500); const first = await run(`return window.writes`); assert.equal(first, 2, 'the file and what was done to it');
+  await wait(9000); assert.equal(await run(`return window.writes`), first, 'two more rounds of the timer write nothing');
+  await type(1); await settles('a change is written', r => r[0].items.includes('SECOND')); await wait(300); assert.equal(await run(`return window.writes`), first + 1, 'only what was done, not the file again');
+});
+test('going back to the start says it is kept, and the work can be continued', async () => {
+  await type(2); await run(`$('goHome').click()`); await until(`!$('home').hidden`, 'the start screen, without a question about losing changes', 10); assert.equal(await run(`return $('askDlg').open`), false);
+  await settles('the last change is there too', r => r.length === 1 && r[0].items.includes('THIRD')); await until(`document.querySelector('#draftList .open')`, 'the unfinished work in the list', 10);
+  await run(`document.querySelector('#draftList .open').click()`); await until(`!$('app').hidden&&document.querySelectorAll('.it.txt img').length===3`, 'the three texts to be back', 20);
+  assert.deepEqual((await run(`return [...document.querySelectorAll('.it.txt img')].map(i=>i.alt)`)).sort(), ['KEEP ME', 'SECOND', 'THIRD']); assert.equal(await run(`return $('undo').disabled&&document.querySelectorAll('.page').length`), 2);
+});
+test('signatures and watermark pictures that were removed do not stay in the unfinished work', async () => {
+  await run(picture + `localStorage.setItem('pdfed.sig',JSON.stringify(c.toDataURL('image/png')));$('sigUse').click()`); await settles('a signature on the page is kept', r => r[0].signatures === 1 && r[0].items.includes('sig'));
+  await run(picture + `const d=new DataTransfer();d.items.add(new File([await new Promise(r=>c.toBlob(r))],'mark.png',{type:'image/png'}));$('wmFile').files=d.files;$('wmFile').dispatchEvent(new Event('change'))`); await settles('a watermark picture in use is kept', r => r[0].signatures === 1 && r[0].watermarks === 1);
+  await run(`const s=document.querySelector('.it.sig'),b=s.getBoundingClientRect(),o={bubbles:true,button:0,pointerId:1,clientX:b.left+9,clientY:b.top+9};$('tool-sel').click();$('pages').setPointerCapture=()=>{};document.querySelector('.it.sig').dispatchEvent(new PointerEvent('pointerdown',o));$('pages').dispatchEvent(new PointerEvent('pointerup',o));document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Delete',bubbles:true}))`);
+  await settles('the deleted signature is gone', r => r[0].signatures === 0 && !r[0].items.includes('sig') && r[0].watermarks === 1); await run(`$('wmClear').click()`);
+  const [last] = await settles('the removed watermark is gone', r => r[0].watermarks === 0); assert.equal(last.pictures, 0); assert.ok(last.items.includes('KEEP ME'));
 });
 test('a remembered signature goes when the box is unticked', async () => {
   assert.equal(await run(`localStorage.setItem('pdfed.sig',JSON.stringify('data:image/png;base64,iVBORw0KGgo='));$('sigKeep').checked=true;$('sigKeep').click();return localStorage.getItem('pdfed.sig')`), null);
