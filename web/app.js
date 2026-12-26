@@ -86,7 +86,8 @@ async function keepOnce() {                               // only after a change
   const text = state(), key = text + ocr.size + S.white; if (key === draft.last) return true; keepBusy = true; const d = draft;
   try {
     if (d.files !== S.src.length) { await D.saveFiles(d.id, S.src.map(o => ({ name: o.name ?? '', data: o.data }))); d.files = S.src.length; }
-    await D.saveState(d.id, { v: 1, at: Date.now(), name: S.name, text, white: S.white, cur: S.cur, ocr: [...ocr], assets: assets.map((a, n) => S.items.some(i => i.kind === 'sig' && i.img === n) ? { png: a.png, url: a.url, ratio: a.ratio } : null), wmImgs: wmImgs.map(c => c && c === wm.img ? c.toDataURL('image/png') : null) });   // only pictures that are on a page now: a signature that was taken off is not kept d.last = key; return true;
+    // Only pictures that are on a page now: a signature that was taken off is not kept.
+    await D.saveState(d.id, { v: 1, at: Date.now(), name: S.name, text, white: S.white, cur: S.cur, ocr: [...ocr], assets: assets.map((a, n) => S.items.some(i => i.kind === 'sig' && i.img === n) ? { png: a.png, url: a.url, ratio: a.ratio } : null), wmImgs: wmImgs.map(c => c && c === wm.img ? c.toDataURL('image/png') : null) }); d.last = key; return true;
   } catch (e) { console.warn('not kept', e); if (!keeping) { keeping = true; toast(T('这台设备放不下暂存的文件，请记得保存。')); } return false; } finally { keepBusy = false; }
 }
 setInterval(keepNow, 4000); setInterval(() => { if (keepOn()) D.list().catch(() => {}); }, 36e5);   // the second one throws away what is too old
