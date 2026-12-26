@@ -40,7 +40,7 @@ export function render(M, page, scale, rot = 0) {
 const kinds = new Map(); function family(f) {
   const name = f.getName(); if (!kinds.has(name)) {
     const k = name.replace(/^[A-Z]{6}\+/, ''), mono = /mono|courier|consol|menlo|typewriter/i.test(k) || f.isMono(), sans = /sans|arial|helvet|calibri|verdana|tahoma|segoe|roboto|inter|open|lato|noto(?!.*serif)|gothic|hei|yahei|pingfang|aptos|trebuc|univers|frutiger|myriad|futura|poppins|montserrat|nimbus.?san/i.test(k), serif = /times|serif|roman|georgia|garamond|cambria|palatino|book|minion|song|sun|ming|kai|century|didot|baskerville/i.test(k);
-    kinds.set(name, { mono, serif: !mono && !sans && (serif || f.isSerif()), bold: f.isBold() || /bold|black|heavy|semibold|demi/i.test(k) });
+    kinds.set(name, { font: guess(k), mono, serif: !mono && !sans && (serif || f.isSerif()), bold: f.isBold() || /bold|black|heavy|semibold|demi/i.test(k) });
   } return kinds.get(name);
 }
 
@@ -83,24 +83,31 @@ export function anchorOf(lines, q, W) {
 export function fitTo(M, it, width) { const own = layout(M, it).w, k = width / own, len = [...it.text].length; return k > 1.08 && len > 1 ? { sx: 1, cs: Math.min(.6, (width - own) / len / it.size) } : { sx: Math.max(.7, Math.min(1.08, k)), cs: 0 }; }
 
 /* ---- text as real, selectable text; Chinese falls back to the engine's own font ---- */
-const FONTS = { sans: ['Helvetica', 'Helvetica-Bold'], serif: ['Times-Roman', 'Times-Bold'], mono: ['Courier', 'Courier-Bold'] }, cache = new Map();
-const font = (M, name) => cache.get(name) ?? cache.set(name, new M.Font(name)).get(name);
+// Every font: [regular, bold, the font for Chinese characters it lacks]. Names in BUILTIN come with the engine, the others are files that must be handed over with addFont first.
+const SONG = 'NotoSerifSC-Regular', two = (name, zh) => [name + '-Regular', name + '-Bold', zh], BUILTIN = new Set(['Helvetica', 'Helvetica-Bold', 'Times-Roman', 'Times-Bold', 'Courier', 'Courier-Bold', 'zh-Hans']);
+const FONTS = { sans: ['Helvetica', 'Helvetica-Bold'], serif: ['Times-Roman', 'Times-Bold', SONG], mono: ['Courier', 'Courier-Bold'], carlito: two('Carlito'), gelasio: two('Gelasio', SONG), opensans: two('OpenSans'), roboto: two('Roboto'), montserrat: two('Montserrat'), kai: ['LXGWWenKaiTC-Regular'], brush: ['MaShanZheng-Regular'], caveat: two('Caveat'), dancing: two('DancingScript') }, cache = new Map();
+const font = (M, name) => cache.get(name) ?? cache.set(name, new M.Font(name)).get(name), ready = name => BUILTIN.has(name) || cache.has(name), HAN = /[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef]/;
+export function addFont(M, name, data) { const f = new M.Font(name, data); if (![65, 97, 48, 0x4e2d].some(c => f.encodeCharacter(c))) throw new Error('no letters'); cache.set(name, f); }
+export const ownFont = (id, name) => { if (name) FONTS[id] = [name]; else delete FONTS[id]; };   // a font from the person's own computer
+export const fontFile = (id, bold) => (FONTS[id] ?? FONTS.sans)[bold ? 1 : 0] ?? (FONTS[id] ?? FONTS.sans)[0];
+export const fontsFor = it => [fontFile(it.font, it.bold), HAN.test(it.text) && FONTS[it.font]?.[2]].filter(n => n && !ready(n));   // files still to be loaded before this text can be set
+const guess = n => /calibri|carlito/i.test(n) ? 'carlito' : /open ?sans/i.test(n) ? 'opensans' : /roboto(?!.?mono)/i.test(n) ? 'roboto' : /montserrat/i.test(n) ? 'montserrat' : /georgia|gelasio/i.test(n) ? 'gelasio' : /kai(?:ti|gb|_gb|sc|tc|$)|wenkai/i.test(n) ? 'kai' : null;
 const LH = 1.3, BASE = .95;
 export const textTop = (baseline, size) => baseline - BASE * size;
 // sx: narrower or wider letters, cs: extra space between letters (in font sizes). Both make new words match the old ones.
-export function layout(M, { text, size, font: fam = 'sans', bold, sx = 1, cs = 0 }) {
-  const main = FONTS[fam][bold ? 1 : 0]; let W = 0;
+export function layout(M, { text, size, font: fam = 'sans', bold, ital, sx = 1, cs = 0 }) {
+  const own = fontFile(fam, bold), main = ready(own) ? own : FONTS.sans[bold ? 1 : 0], zh = FONTS[fam]?.[2] && ready(FONTS[fam][2]) ? FONTS[fam][2] : 'zh-Hans'; let W = 0;
   const lines = String(text).split('\n').map(t => {
     const runs = []; let x = 0;
     for (const ch of t) {
       const cp = ch.codePointAt(0); let name = main, g = font(M, main).encodeCharacter(cp);
-      if (!g) { name = 'zh-Hans'; g = font(M, name).encodeCharacter(cp); }
+      for (const other of [zh, 'zh-Hans']) if (!g) { name = other; g = font(M, name).encodeCharacter(cp); }
       const adv = (font(M, name).advanceGlyph(g) + cs) * size * sx; let run = runs[runs.length - 1];
       if (run?.name !== name) runs.push(run = { name, hex: '', x }); run.hex += g.toString(16).padStart(4, '0'); x += adv;
     }
     W = Math.max(W, x); return { runs, w: x };
   });
-  return { lines, w: Math.max(W, size * .3), h: lines.length * size * LH };
+  return { lines, w: Math.max(W, size * .3) + (ital ? size * .2 : 0), h: lines.length * size * LH };
 }
 class Setter {                                            // collects text in a helper file, so only the used glyphs are embedded
   constructor(M) { this.M = M; this.doc = new M.PDFDocument(); this.refs = new Map(); this.used = false; }
@@ -108,10 +115,12 @@ class Setter {                                            // collects text in a 
   dict() { const d = this.doc.newDictionary(); for (const { key, ref } of this.refs.values()) d.put(key, ref); return d; }
   body(it, x, y) {
     const l = layout(this.M, it), z = it.size, c = it.color ?? '#000000';
+    const lean = it.ital ? '.21' : '0', dxOf = ln => it.align === 'c' ? (l.w - ln.w) / 2 : it.align === 'r' ? l.w - ln.w : 0;
+    const rules = [it.ul && .11, it.st && -.3].filter(v => typeof v === 'number').flatMap(d => l.lines.map((ln, i) => ln.w ? `\n${n(x + dxOf(ln))} ${n(y + z * (BASE + LH * i + d))} ${n(ln.w)} ${n(Math.max(.4, z * (it.bold ? .085 : .06)))} re f` : '')).join('');
     return `q BT ${rgb(c)} rg ${rgb(c)} RG ${n((it.sx ?? 1) * 100)} Tz ${n((it.cs ?? 0) * z)} Tc\n` + l.lines.flatMap((ln, i) => ln.runs.map(r => {
-      const fake = it.bold && r.name === 'zh-Hans', dx = it.align === 'c' ? (l.w - ln.w) / 2 : it.align === 'r' ? l.w - ln.w : 0;
-      return `${fake ? `2 Tr ${n(z * .035)} w` : '0 Tr'} /${this.name(r.name)} ${n(z)} Tf 1 0 0 -1 ${n(x + dx + r.x)} ${n(y + z * (BASE + LH * i))} Tm <${r.hex}> Tj`;
-    })).join('\n') + '\nET Q';
+      const fake = it.bold && !/-Bold$/.test(r.name), dx = dxOf(ln);
+      return `${fake ? `2 Tr ${n(z * .035)} w` : '0 Tr'} /${this.name(r.name)} ${n(z)} Tf 1 0 ${lean} -1 ${n(x + dx + r.x)} ${n(y + z * (BASE + LH * i))} Tm <${r.hex}> Tj`;
+    })).join('\n') + `\nET${rules} Q`;
   }
   hidden(word, r) {                                       // invisible word over a scan
     const l = layout(this.M, { text: word, size: 1 }), z = Math.max(1, (r[3] - r[1]) * .85); if (!l.lines[0].runs.length) return '';
@@ -422,7 +431,7 @@ export function inkPath(it, P) {                          // shared by the previ
     out.push(P.m(q[0]));
     if (it.smooth && q.length > 2) { let from = q[0]; for (let i = 1; i < q.length - 1; i++) { const to = i === q.length - 2 ? q[i + 1] : [(q[i][0] + q[i + 1][0]) / 2, (q[i][1] + q[i + 1][1]) / 2]; out.push(P.q(from, q[i], to)); from = to; } }
     else for (const p of q.slice(1)) out.push(P.l(p));
-    if (it.arrow) { const e = q[q.length - 1], f = q[0], g = Math.atan2(e[1] - f[1], e[0] - f[0]), L = 6 + it.w * 3; out.push(P.m([e[0] - L * Math.cos(g - .45), e[1] - L * Math.sin(g - .45)]), P.l(e), P.l([e[0] - L * Math.cos(g + .45), e[1] - L * Math.sin(g + .45)])); }
+    for (const [e, f] of it.arrow === 2 ? [[q[q.length - 1], q[0]], [q[0], q[q.length - 1]]] : it.arrow ? [[q[q.length - 1], q[0]]] : []) { const g = Math.atan2(e[1] - f[1], e[0] - f[0]), L = 6 + it.w * 3; out.push(P.m([e[0] - L * Math.cos(g - .45), e[1] - L * Math.sin(g - .45)]), P.l(e), P.l([e[0] - L * Math.cos(g + .45), e[1] - L * Math.sin(g + .45)])); }
   }
   return out.join(' ');
 }
@@ -430,7 +439,7 @@ const PDFPATH = { m: p => `${n(p[0])} ${n(p[1])} m`, l: p => `${n(p[0])} ${n(p[1
 
 /*
  job = { sources, pages, white, items:[{p,kind,r,...}], wm:{png,places,pages}, num:{text:(i,n)=>'',at:(w,h,tw,th)=>[x,y],size,color}, ocr:{p:lines}, flatten, shrink:0|1|2, newPassword, dropPassword }
- kinds: cut {r} · txt {text,size,font,bold,color,a,cover?} · hl {color} · ink {s,w,color,arrow,smooth} · sig {png,a}
+ kinds: cut {r} · txt {text,size,font,bold,ital,ul,st,color,a,cover?} · hl {color} · ink {s,w,color,arrow (2: both ends),smooth,closed,fill} · sig {png,a}
 */
 export async function build(M, job, progress = () => {}) {
   // Things that were added first and blacked out later must really go too: put them in the file, then remove from that file.
@@ -495,7 +504,7 @@ async function buildOnce(M, job, progress) {
     for (const i of job.items) {
       if (i.p !== p) continue;
       if (i.kind === 'sig') out.push(add => turned(i, (iw, ih) => drawImage(add(picture(i.png)), 0, 0, iw, ih)));
-      else if (i.kind === 'ink') out.push(() => `q ${rgb(i.color)} RG ${n(i.w)} w 1 J 1 j ${inkPath(i, PDFPATH)} S Q`);
+      else if (i.kind === 'ink') out.push(() => `q ${rgb(i.color)} RG ${rgb(i.color)} rg ${n(i.w)} w 1 J 1 j ${inkPath(i, PDFPATH)} ${i.fill ? 'b' : 'S'} Q`);
       else if (i.kind === 'txt' && i.text.trim()) { const body = turned(i, (iw, ih) => set.body(i, -iw / 2, -ih / 2)); set.used = true; out.push(() => body); }
     }
     if (job.num) { const it = { text: job.num.text(p, count), size: job.num.size, color: job.num.color }, l = layout(M, it); if (it.text) { const body = set.body(it, ...job.num.at(w, h, l.w, l.h)); set.used = true; out.push(() => body); } }

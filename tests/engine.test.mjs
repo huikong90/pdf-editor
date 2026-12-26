@@ -1,6 +1,7 @@
 // The promise that matters most: what is blacked out is gone from the saved file.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as M from '../web/mupdf/mupdf.js';
 import * as E from '../web/engine.js';
 
@@ -60,4 +61,21 @@ test('a short name that is still elsewhere is pointed out after saving', async (
 test('saving some pages leaves nothing of the others, form answers included', async () => {
   const d = new M.PDFDocument(statement()), pg = d.loadPage(1), w = d.addObject({ Type: 'Annot', Subtype: 'Widget', FT: 'Tx', T: d.newString('q'), V: d.newString('FORM-ANSWER-2'), Rect: [50, 50, 200, 70], F: 4 }); pg.getObject().put('Annots', [w]); d.getTrailer().get('Root').put('AcroForm', { Fields: [w] });
   const { out } = await save(d.saveToBuffer('').asUint8Array().slice(), { pages: [{ src: 0, idx: 0, rot: 0 }] }); assert.doesNotMatch(raw(out), /PRIVATE-PAGE-2|FORM-ANSWER-2/);
+});
+
+/* ---- fonts ---- */
+const file = n => readFileSync(new URL(`../web/fonts/${n}.ttf`, import.meta.url));
+test('every font in the list is written into the file and can be read back', async () => {
+  const fonts = ['sans', 'serif', 'mono', 'carlito', 'gelasio', 'opensans', 'roboto', 'montserrat', 'kai', 'brush', 'caveat', 'dancing'], words = 'Tan 1,200 陈小明', items = fonts.flatMap((font, i) => [false, true].map(bold => ({ font, bold, y: 40 + i * 60 + (bold ? 28 : 0) })));
+  for (const n of new Set(items.flatMap(o => E.fontsFor({ ...o, text: words })))) E.addFont(M, n, file(n)); assert.ok(items.every(o => !E.fontsFor({ ...o, text: words }).length));
+  const { out } = await save(E.blankPdf(M, 595, 842), { items: items.map(o => note(0, 40, o.y, words, o)) }), got = E.textLines(E.openDoc(M, out).loadPage(0)).filter(l => l.text.trim() === words); assert.equal(got.length, items.length); assert.ok(out.length < 9e5, 'only the letters used are kept: ' + out.length);
+  const names = raw(out); for (const n of ['NotoSerifSC', 'LXGWWenKaiTC', 'MaShanZheng', 'Carlito-Bold']) assert.match(names, new RegExp(n));
+});
+test('a font added from a computer works, a broken file does not', () => { E.addFont(M, 'own x', file('Caveat-Regular')); E.ownFont('own x', 'own x'); assert.equal(E.fontFile('own x', true), 'own x'); assert.deepEqual(E.fontsFor({ font: 'own x', text: 'a' }), []); E.ownFont('own x'); assert.equal(E.fontFile('own x'), 'Helvetica'); assert.throws(() => E.addFont(M, 'bad', new Uint8Array([1, 2, 3]))); });
+
+test('underlined, struck and slanted text stays text, and shapes can be filled', async () => {
+  const sq = { p: 0, kind: 'ink', r: [300, 300, 400, 400], s: [[[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]]], w: 2, color: '#ff0000', closed: true }, blank = E.blankPdf(M, 595, 842);
+  const look = async items => { const { out } = await save(blank, { items }), pg = E.openDoc(M, out).loadPage(0), { w, data } = E.render(M, pg, 1); return { words: text(out), at: (x, y) => [...data.slice((y * w + x) * 4, (y * w + x) * 4 + 3)] }; };
+  const plain = await look([note(0, 50, 50, 'HHHH', { size: 40 }), sq]), full = await look([note(0, 50, 50, 'HHHH', { size: 40, ul: true, st: true, ital: true }), { ...sq, fill: true }]);
+  assert.match(full.words, /HHHH/); const y = Math.round(50 + 40 * (.95 + .14)); assert.deepEqual(plain.at(100, y), [255, 255, 255]); assert.ok(full.at(100, y)[0] < 80); assert.deepEqual(plain.at(350, 350), [255, 255, 255]); assert.deepEqual(full.at(350, 350), [255, 0, 0]);
 });

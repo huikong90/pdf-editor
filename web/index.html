@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>PDF 编辑器</title>
-<meta name="claude:search" content="A PDF editor in Chinese that runs entirely in the browser. It opens on a vermilion start screen with a sheet of paper to drop a file on and a list of tasks. People change existing text on the page, add text, highlights, drawings and signatures, black out and truly remove sensitive content, fill forms, read scans with OCR, reorder, merge and split pages, add watermarks and page numbers, compress, set a password, choose which pages to keep and save. Before saving it lists names, card numbers and other personal details still on those pages. Also known as a PDF redactor, signer or merger.">
+<meta name="claude:search" content="A PDF editor in Chinese that runs entirely in the browser, with a vermilion start screen and a list of tasks. People change text on the page, add text in many fonts or their own, highlight, draw, sign, black out and truly remove sensitive content, fill forms, read scans with OCR, reorder, merge and split pages, drag watermarks into place, compress, set a password and save all or some pages. Before saving it lists names, card numbers and other personal details still visible. Also known as a PDF redactor, signer or merger.">
 <meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23cf3620'/%3E%3Cpath fill='%23fff' d='M9 6h10l5 5v15H9z'/%3E%3Cpath d='M12 15h9v3h-9z'/%3E%3C/svg%3E">
@@ -81,10 +81,13 @@
         <div class="chips" id="wmPresets"></div>
         <div class="row between"><label class="btn" for="wmFile">改用图片</label><input id="wmFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="sr"><button id="wmClear" class="quiet">不要水印</button></div>
         <div id="wmMore" hidden>
+          <div class="row between"><p class="hint" id="wmHint">可以直接在页面上拖动水印。</p><button id="wmHome" class="quiet" hidden>放回原位</button></div>
           <h3 id="posLabel">位置</h3>
           <div class="seg" role="radiogroup" aria-labelledby="posLabel"><label><input type="radio" name="pos" id="pos-t" value="tile" checked><span>铺满</span></label><label><input type="radio" name="pos" id="pos-c" value="center"><span>正中</span></label><label><input type="radio" name="pos" id="pos-b" value="bottom"><span>页脚</span></label></div>
           <div class="sliders"><label for="wmSize">大小</label><input type="range" id="wmSize" min="10" max="120" value="30"><label for="wmAlpha">深浅</label><input type="range" id="wmAlpha" min="5" max="100" value="18"><label for="wmAngle">角度</label><input type="range" id="wmAngle" min="-90" max="90" step="5" value="-30"></div>
           <div class="inks" id="wmInks" role="radiogroup" aria-label="水印颜色"></div>
+          <div id="wmLines"><h3 id="lineLabel">线条</h3>
+          <div class="seg" role="radiogroup" aria-labelledby="lineLabel"><label><input type="radio" name="wmline" id="line-0" value="" checked><span>没有</span></label><label><input type="radio" name="wmline" id="line-two" value="two"><span>上下两条线</span></label><label><input type="radio" name="wmline" id="line-box" value="box"><span>外框</span></label></div></div>
           <h3 id="scopeLabel">放在哪些页</h3>
           <div class="seg" role="radiogroup" aria-labelledby="scopeLabel"><label><input type="radio" name="scope" id="scope-a" value="all" checked><span>每一页</span></label><label><input type="radio" name="scope" id="scope-1" value="one"><span>只有这一页</span></label></div>
         </div>
@@ -94,6 +97,8 @@
       </div>
     </section>
 
+    <!-- no accept: with a filter, Windows shows its Fonts folder as empty -->
+    <input id="fontFile" type="file" multiple class="sr" tabindex="-1">
     <input id="imgFile" type="file" accept="image/png,image/jpeg,image/webp" class="sr" tabindex="-1">
 
     <section id="organiser" aria-label="整理页面" hidden>
@@ -136,7 +141,8 @@
   <label for="langSel">语言</label><select id="langSel"></select>
   <label class="check"><input type="checkbox" id="keep"><span>自动暂存还没保存的修改<small>文件会留在这台设备的浏览器里，刷新或意外关闭后可以继续。保存后就清除，最多留 7 天。和别人共用电脑时请关掉。有密码的文件不会暂存。</small></span></label>
   <p id="keepMsg" class="msg" role="status"></p>
-  <details><summary>关于和开源授权</summary><p>文件只在这台设备上处理，不会上传。</p><ul id="licences"><li>MuPDF.js 1.28.6 © Artifex · AGPL-3.0</li><li>Tesseract.js 6.0.1 · Apache-2.0</li><li>Tesseract language data · Apache-2.0</li><li>Figtree © The Figtree Project Authors · OFL-1.1</li></ul><p><span>源代码</span>: github.com/huikong90/pdf-editor</p><p>这个编辑器本身也用 AGPL-3.0 授权。</p></details>
+  <div id="myFonts" hidden><h3>从电脑加入的字体</h3><ul id="fontList"></ul></div>
+  <details><summary>关于和开源授权</summary><p>文件只在这台设备上处理，不会上传。</p><ul id="licences"><li>MuPDF.js 1.28.6 © Artifex · AGPL-3.0</li><li>Tesseract.js 6.0.1 · Apache-2.0</li><li>Tesseract language data · Apache-2.0</li><li>Figtree, Carlito, Caveat, Dancing Script, Gelasio, LXGW WenKai TC, Ma Shan Zheng, Montserrat, Noto Serif SC, Open Sans, Roboto © their project authors · OFL-1.1</li></ul><p><span>源代码</span>: github.com/huikong90/pdf-editor</p><p>这个编辑器本身也用 AGPL-3.0 授权。</p></details>
 </dialog>
 <div id="toast" role="status"></div>
 <script type="module" src="app.js"></script>
